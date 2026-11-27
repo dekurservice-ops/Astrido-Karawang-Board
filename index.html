@@ -820,7 +820,7 @@
 
     <script>
         const CSV_BOOKING_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRgLQ8hj-ab5ZOJu31Z1d2gyWxeYNxl4BXHjXYZSq9eaAAnURBkcv61joIaU0Qpj-7G-eQ-yV2uGAIz/pub?gid=0&single=true&output=csv';
-        const CSV_SOP_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTy6Jw4Pl9ZICjYYrL-NfxDzOCC_P9uDrqaQN_9vBQ1Z4RWVUlEYGpH8EcXVHOq8grhhc1tXDKS2dwF/pub?gid=1031419132&single=true&output=csv;
+        const CSV_SOP_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTIDLFkByyO5KJDw2vLnF2kxcj1lSoDEeN_Hw9fnYOEnmXvuZuzynN1ncnaGsudHALaj-DR0nzMHB0j/pub?gid=0&single=true&output=csv';
         const CSV_DETAIL_PART_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTIDLFkByyO5KJDw2vLnF2kxcj1lSoDEeN_Hw9fnYOEnmXvuZuzynN1ncnaGsudHALaj-DR0nzMHB0j/pub?gid=539769690&single=true&output=csv';
         const CSV_REVENUE_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSJZFlXUlafjoXxaloZYYNXCBFTUAhtSSgb7c5rdLYxPoE3DRt6HTg6J-aIhOPg44xQs3VeZP1-3yuV/pub?gid=0&single=true&output=csv';
 
@@ -990,6 +990,7 @@
                 return new Date(1899, 11, 30 + parseInt(cleaned, 10));
             }
 
+            // Format ISO YYYY-MM-DD atau YYYY/MM/DD
             const isoMatch = cleaned.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
             if (isoMatch) {
                 const y = parseInt(isoMatch[1], 10);
@@ -999,7 +1000,23 @@
                 return isNaN(dt.getTime()) ? null : dt;
             }
 
-            const parts = cleaned.split(/[-/\s]+/);
+            // Format angka dengan slash (misal Google Sheets US MM/DD/YYYY seperti 11/12/2026 atau 7/31/2026)
+            const slashNumericMatch = cleaned.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+            if (slashNumericMatch) {
+                const p1 = parseInt(slashNumericMatch[1], 10);
+                const p2 = parseInt(slashNumericMatch[2], 10);
+                let year = parseInt(slashNumericMatch[3], 10);
+                if (year < 100) year += 2000;
+
+                if (p1 <= 12 && p2 <= 31) {
+                    return new Date(year, p1 - 1, p2); // MM/DD/YYYY
+                } else if (p1 > 12 && p2 <= 12) {
+                    return new Date(year, p2 - 1, p1); // DD/MM/YYYY
+                }
+            }
+
+            // Format dengan nama bulan atau tanda strip (misal "25- Sep- 26", "13-Nov-2026")
+            const parts = cleaned.split(/[-/\s]+/).filter(Boolean);
             if (parts.length >= 3) {
                 const day = parseInt(parts[0], 10);
                 const monthStr = parts[1].toLowerCase();
@@ -1037,8 +1054,9 @@
         }
 
         function formatDisplayDate(dateStr) {
+            if (!dateStr) return '';
             const parsed = parseUniversalDate(dateStr);
-            if (!parsed) return dateStr || '';
+            if (!parsed) return String(dateStr).trim();
             const day = String(parsed.getDate()).padStart(2, '0');
             const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
             const month = monthsShort[parsed.getMonth()];
@@ -2296,7 +2314,17 @@
         function closeBookingModal() { document.getElementById('bookingModal').classList.add('hidden'); }
 
         function groupSopByCodeMatrix(masterRows, detailRows) {
+            const normalizeHeader = (val) => String(val || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+            const isBkbHeader = (h) => h === 'tgl bkb' || h === 'tanggal bkb' || h.includes('tgl bkb') || h.includes('tanggal bkb') || h === 'bkb';
+
             const detailMap = {};
+            const detailBkbMap = {};
+
+            let idxDetailBkb = 12;
+            if (detailRows && detailRows.length > 0 && Array.isArray(detailRows[0])) {
+                const dIdx = detailRows[0].findIndex(h => isBkbHeader(normalizeHeader(h)));
+                if (dIdx !== -1) idxDetailBkb = dIdx;
+            }
             
             if (detailRows && detailRows.length > 0) {
                 for (let i = 0; i < detailRows.length; i++) {
@@ -2312,27 +2340,42 @@
                         'Qty': String(r[2] || '1').trim(),
                         'Nama Part': String(r[3] || '').trim()
                     });
+
+                    const dBkb = String(r[idxDetailBkb] || '').trim();
+                    if (dBkb && !detailBkbMap[code]) {
+                        detailBkbMap[code] = formatDisplayDate(dBkb);
+                    }
                 }
             }
 
+            // Cari baris header asli (di CSV Anda, baris 0 = judul, baris 1 = header kolom "Code,Nama SA,...,TGL BKB")
+            let headerRowIdx = 0;
             let idxTglBkb = 12; // Default kolom M (0-based index 12)
-            if (masterRows && masterRows.length > 0 && Array.isArray(masterRows[0])) {
-                const headerIdx = masterRows[0].findIndex(h => {
-                    const headerText = String(h || '').trim().toLowerCase();
-                    return headerText === 'tgl bkb' || headerText === 'tanggal bkb' || headerText.includes('tgl bkb');
-                });
-                if (headerIdx !== -1) idxTglBkb = headerIdx;
+
+            if (masterRows && masterRows.length > 0) {
+                for (let rIdx = 0; rIdx < Math.min(5, masterRows.length); rIdx++) {
+                    const row = masterRows[rIdx];
+                    if (!Array.isArray(row)) continue;
+                    const firstCol = normalizeHeader(row[0]);
+                    const bkbColIdx = row.findIndex(h => isBkbHeader(normalizeHeader(h)));
+
+                    if (firstCol === 'code' || bkbColIdx !== -1) {
+                        headerRowIdx = rIdx;
+                        if (bkbColIdx !== -1) idxTglBkb = bkbColIdx;
+                        break;
+                    }
+                }
             }
 
             const map = {};
-            if (masterRows && masterRows.length > 1) {
-                for (let i = 1; i < masterRows.length; i++) {
+            if (masterRows && masterRows.length > headerRowIdx + 1) {
+                for (let i = headerRowIdx + 1; i < masterRows.length; i++) {
                     const r = masterRows[i];
                     if (!r || !r[0]) continue;
                     
                     const originalCode = String(r[0]).trim();
                     const lookupCode = originalCode.toUpperCase();
-                    if (!lookupCode) continue;
+                    if (!lookupCode || lookupCode === 'CODE') continue;
 
                     let items = detailMap[lookupCode];
                     if (!items || items.length === 0) {
@@ -2343,20 +2386,25 @@
                         }];
                     }
 
+                    const rawMasterBkb = String(r[idxTglBkb] || '').trim();
+                    const formattedBkb = rawMasterBkb ? formatDisplayDate(rawMasterBkb) : (detailBkbMap[lookupCode] || '');
+
                     if (!map[lookupCode]) {
                         map[lookupCode] = {
                             Code: originalCode,
                             'Nama SA': String(r[1] || '').trim(),
                             'No Kendaraan': String(r[2] || '').trim(),
-                            'Tanggal Order': String(r[3] || '').trim(),
+                            'Tanggal Order': formatDisplayDate(String(r[3] || '').trim()),
                             'Tipe Order': String(r[4] || '').trim(),
-                            'ETA B/O': String(r[5] || '').trim(),
-                            'Aktual Kedatangan': String(r[6] || '').trim(),
-                            'Tanggal Pasang': String(r[7] || '').trim(),
+                            'ETA B/O': formatDisplayDate(String(r[5] || '').trim()),
+                            'Aktual Kedatangan': formatDisplayDate(String(r[6] || '').trim()),
+                            'Tanggal Pasang': formatDisplayDate(String(r[7] || '').trim()),
                             'Status Part': String(r[8] || '').trim(),
-                            'Tgl BKB': String(r[idxTglBkb] || '').trim(),
+                            'Tgl BKB': formattedBkb,
                             items: items
                         };
+                    } else if (!map[lookupCode]['Tgl BKB'] && formattedBkb) {
+                        map[lookupCode]['Tgl BKB'] = formattedBkb;
                     }
                 }
             }
@@ -2830,4 +2878,3 @@
     </script>
 </body>
 </html>
-```
