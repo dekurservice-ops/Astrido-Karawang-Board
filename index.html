@@ -2388,8 +2388,7 @@
                             'ETA B/O': String(r[5] || '').trim(),
                             'Aktual Kedatangan': String(r[6] || '').trim(),
                             'Tanggal Pasang': String(r[7] || '').trim(),
-                            'Tanggal Keluar Barang': formatDisplayDate(String(r[11] || '').trim()), // Kolom L (index 11) untuk Tanggal Keluar Barang
-                            'Status Part': String(r[9] || '').trim(),
+                            'Status Part': String(r[8] || '').trim(),
                             items: items
                         };
                     }
@@ -2827,12 +2826,8 @@
                         <div><p class="text-[9px] font-bold text-slate-400 uppercase">Tgl Pasang</p><p class="font-semibold text-slate-700">${i['Tanggal Pasang'] || '-'}</p></div>
                     </div>
                     <div class="space-y-3">
-                        <div><p class="text-[9px] font-bold text-slate-400 uppercase">Tgl Keluar Barang</p><p class="font-bold text-emerald-600">${i['Tanggal Keluar Barang'] || '-'}</p></div>
                         <div><p class="text-[9px] font-bold text-slate-400 uppercase">ETA B/O</p><p class="font-bold text-red-500">${i['ETA B/O'] || '-'}</p></div>
-                    </div>
-                    <div class="col-span-2 bg-slate-50 p-3 rounded-2xl flex justify-between items-center">
-                        <p class="text-[9px] font-bold text-slate-400 uppercase">Status Part</p>
-                        <span class="px-2.5 py-1 rounded text-[10px] font-bold border ${getSopStatusColor(i['Status Part'])}">${i['Status Part'] || '-'}</span>
+                        <div><p class="text-[9px] font-bold text-slate-400 uppercase">Status</p><span class="px-2 py-0.5 rounded text-[9px] font-bold border ${getSopStatusColor(i['Status Part'])}">${i['Status Part'] || '-'}</span></div>
                     </div>
                 </div>`;
             document.getElementById('sopDetailModal').classList.remove('hidden');
