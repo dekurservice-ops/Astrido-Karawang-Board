@@ -806,8 +806,8 @@
     </div>
 
     <div id="sopDetailModal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden border border-slate-200 max-h-[90vh] flex flex-col">
-            <div class="p-8 overflow-y-auto">
+        <div class="bg-white rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden border border-slate-200">
+            <div class="p-8">
                 <div class="flex justify-between items-start mb-6 border-b pb-4">
                     <h3 class="text-lg font-bold text-slate-900 uppercase tracking-tight">Rincian Order SOP</h3>
                     <button onclick="closeSopDetailModal()" class="text-slate-300 hover:text-red-500"><i data-lucide="x" class="w-6 h-6"></i></button>
@@ -983,40 +983,20 @@
         }
 
         function parseUniversalDate(dateStr) {
-            if (!dateStr || dateStr === '-' || dateStr === 'N/A' || String(dateStr).toLowerCase() === 'undefined' || String(dateStr).toLowerCase() === 'null') return null;
+            if (!dateStr || dateStr === '-' || dateStr === 'N/A' || dateStr.toLowerCase() === 'undefined' || dateStr.toLowerCase() === 'null') return null;
             let cleaned = String(dateStr).trim();
             
             if (/^\d{5}$/.test(cleaned)) {
-                return new Date(1899, 11, 30 + parseInt(cleaned, 10));
+                const excelEpoch = new Date(1899, 11, 30);
+                return new Date(excelEpoch.getTime() + parseInt(cleaned, 10) * 86400000);
             }
 
-            // Format ISO YYYY-MM-DD atau YYYY/MM/DD
-            const isoMatch = cleaned.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-            if (isoMatch) {
-                const y = parseInt(isoMatch[1], 10);
-                const m = parseInt(isoMatch[2], 10);
-                const d = parseInt(isoMatch[3], 10);
-                const dt = new Date(y, m - 1, d);
-                return isNaN(dt.getTime()) ? null : dt;
+            if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(cleaned)) {
+                const d = new Date(cleaned);
+                return isNaN(d.getTime()) ? null : d;
             }
 
-            // Format angka dengan slash (misal Google Sheets US MM/DD/YYYY seperti 11/12/2026 atau 7/31/2026)
-            const slashNumericMatch = cleaned.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
-            if (slashNumericMatch) {
-                const p1 = parseInt(slashNumericMatch[1], 10);
-                const p2 = parseInt(slashNumericMatch[2], 10);
-                let year = parseInt(slashNumericMatch[3], 10);
-                if (year < 100) year += 2000;
-
-                if (p1 <= 12 && p2 <= 31) {
-                    return new Date(year, p1 - 1, p2); // MM/DD/YYYY
-                } else if (p1 > 12 && p2 <= 12) {
-                    return new Date(year, p2 - 1, p1); // DD/MM/YYYY
-                }
-            }
-
-            // Format dengan nama bulan atau tanda strip (misal "25- Sep- 26", "13-Nov-2026")
-            const parts = cleaned.split(/[-/\s]+/).filter(Boolean);
+            const parts = cleaned.split(/[-/\s]+/);
             if (parts.length >= 3) {
                 const day = parseInt(parts[0], 10);
                 const monthStr = parts[1].toLowerCase();
@@ -1041,22 +1021,12 @@
             }
 
             const fallbackDate = new Date(cleaned);
-            return isNaN(fallbackDate.getTime()) ? null : new Date(fallbackDate.getFullYear(), fallbackDate.getMonth(), fallbackDate.getDate());
-        }
-
-        function formatDateForInput(dateStr) {
-            const parsed = parseUniversalDate(dateStr);
-            if (!parsed) return '';
-            const y = parsed.getFullYear();
-            const m = String(parsed.getMonth() + 1).padStart(2, '0');
-            const d = String(parsed.getDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
+            return isNaN(fallbackDate.getTime()) ? null : fallbackDate;
         }
 
         function formatDisplayDate(dateStr) {
-            if (!dateStr) return '';
             const parsed = parseUniversalDate(dateStr);
-            if (!parsed) return String(dateStr).trim();
+            if (!parsed) return dateStr || '';
             const day = String(parsed.getDate()).padStart(2, '0');
             const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
             const month = monthsShort[parsed.getMonth()];
@@ -1070,34 +1040,6 @@
             if (val >= 1000000) return `${(val / 1000000).toFixed(0)}Jt`;
             if (val >= 1000) return `${(val / 1000).toFixed(0)}Rb`;
             return val.toString();
-        }
-
-        function isValidBocRecord(item) {
-            const bocStr = String(item.tglBoc || '').trim();
-            return bocStr !== '' && bocStr !== '-' && bocStr.toLowerCase() !== 'undefined' && bocStr.toLowerCase() !== 'null';
-        }
-
-        function isBookingDatang(item) {
-            const st = String(item.status || '').toUpperCase();
-            return st === 'DATANG' || st === 'SBE' || st === 'GRP' || (st.includes('DATANG') && !st.includes('TIDAK') && !st.includes('BELUM'));
-        }
-
-        function isBookingTidakDatang(item) {
-            const st = String(item.status || '').toUpperCase();
-            return (st.includes('TIDAK') || st.includes('CANCEL')) && !st.includes('BATAL');
-        }
-
-        function isBookingBelumDatang(item) {
-            const st = String(item.status || '').toUpperCase();
-            return st === 'BELUM DATANG' || st === 'BELUM';
-        }
-
-        function isBookingBatal(item) {
-            const st = String(item.status || '').toUpperCase();
-            const bVal = String(item.batal || '').trim();
-            const isBatalColumnFilled = bVal !== '' && bVal !== '-' && bVal.toLowerCase() !== 'undefined';
-            const isStatusBatal = st.includes('BATAL') || st.includes('CANCEL');
-            return isBatalColumnFilled || isStatusBatal;
         }
 
         function processBookingData(rows) {
@@ -1155,7 +1097,15 @@
             if (mraList.includes(currentSelected)) filterMra.value = currentSelected;
         }
 
-        function getFilteredBookingRecords(requireValidBoc = true) {
+        function applyBookingFilters() {
+            updateBookingKPIs();
+            renderTrendChart();
+            renderSumberDataChart();
+            renderBocPerMraChart();
+            renderMraLeaderboard();
+        }
+
+        function updateBookingKPIs() {
             const startDateVal = document.getElementById('startDate').value;
             const endDateVal = document.getElementById('endDate').value;
             const selectedMra = document.getElementById('filterMra').value;
@@ -1163,10 +1113,9 @@
             const startLimit = startDateVal ? new Date(startDateVal + 'T00:00:00') : null;
             const endLimit = endDateVal ? new Date(endDateVal + 'T23:59:59') : null;
 
-            return rawBookingData.filter(item => {
+            const filteredGeneral = rawBookingData.filter(item => {
                 if (selectedMra !== 'ALL' && item.mra !== selectedMra) return false;
-                if (requireValidBoc && !isValidBocRecord(item)) return false;
-
+                
                 if (startLimit || endLimit) {
                     const bocDate = parseUniversalDate(item.tglBoc);
                     if (bocDate) {
@@ -1178,26 +1127,36 @@
                 }
                 return true;
             });
-        }
 
-        function applyBookingFilters() {
-            updateBookingKPIs();
-            renderTrendChart();
-            renderSumberDataChart();
-            renderBocPerMraChart();
-            renderMraLeaderboard();
-        }
-
-        function updateBookingKPIs() {
-            const filteredGeneral = getFilteredBookingRecords(false);
             filteredBookingData = filteredGeneral;
 
-            const bocRecords = filteredGeneral.filter(isValidBocRecord);
-            const bookingOnCallCount = bocRecords.length;
-            const totalDatang = bocRecords.filter(isBookingDatang).length;
-            const tidakDatang = bocRecords.filter(isBookingTidakDatang).length;
-            const belumDatang = bocRecords.filter(isBookingBelumDatang).length;
-            const batalCount = bocRecords.filter(isBookingBatal).length;
+            const bookingOnCallCount = filteredGeneral.filter(item => {
+                const bocStr = String(item.tglBoc || '').trim();
+                return bocStr !== '' && bocStr !== '-' && bocStr.toLowerCase() !== 'undefined' && bocStr.toLowerCase() !== 'null';
+            }).length;
+
+            const totalDatang = filteredGeneral.filter(d => {
+                const st = d.status.toUpperCase();
+                return st === 'DATANG' || st === 'SBE' || st === 'GRP' || (st.includes('DATANG') && !st.includes('TIDAK') && !st.includes('BELUM'));
+            }).length;
+
+            const tidakDatang = filteredGeneral.filter(d => {
+                const st = d.status.toUpperCase();
+                return (st.includes('TIDAK') || st.includes('CANCEL')) && !st.includes('BATAL');
+            }).length;
+
+            const belumDatang = filteredGeneral.filter(d => {
+                const st = d.status.toUpperCase();
+                return st === 'BELUM DATANG' || st === 'BELUM';
+            }).length;
+
+            const batalCount = filteredGeneral.filter(d => {
+                const st = d.status.toUpperCase();
+                const bVal = String(d.batal || '').trim();
+                const isBatalColumnFilled = bVal !== '' && bVal !== '-' && bVal.toLowerCase() !== 'undefined';
+                const isStatusBatal = st.includes('BATAL') || st.includes('CANCEL');
+                return isBatalColumnFilled || isStatusBatal;
+            }).length;
             
             const showRate = bookingOnCallCount > 0 ? ((totalDatang / bookingOnCallCount) * 100).toFixed(1) : 0;
             const pctDatang = bookingOnCallCount > 0 ? ((totalDatang / bookingOnCallCount) * 100).toFixed(1) : 0;
@@ -1246,11 +1205,12 @@
                 if (!groupMap[groupKey]) {
                     groupMap[groupKey] = { label: displayLabel, DATANG: 0, 'TIDAK DATANG': 0, 'BELUM DATANG': 0 };
                 }
-                if (isBookingDatang(item)) {
+                const stUpper = item.status.toUpperCase();
+                if (stUpper === 'DATANG' || stUpper === 'SBE' || stUpper === 'GRP' || (stUpper.includes('DATANG') && !stUpper.includes('TIDAK') && !stUpper.includes('BELUM'))) {
                     groupMap[groupKey].DATANG++;
-                } else if (isBookingTidakDatang(item)) {
+                } else if (stUpper.includes('TIDAK') || stUpper.includes('CANCEL')) {
                     groupMap[groupKey]['TIDAK DATANG']++;
-                } else if (isBookingBelumDatang(item)) {
+                } else if (stUpper.includes('BELUM')) {
                     groupMap[groupKey]['BELUM DATANG']++;
                 }
             });
@@ -1321,23 +1281,46 @@
         }
 
         function renderBocPerMraChart() {
+            const startDateVal = document.getElementById('startDate').value;
+            const endDateVal = document.getElementById('endDate').value;
+            const selectedMra = document.getElementById('filterMra').value;
+            
             const selectedKelompokList = Array.from(document.querySelectorAll('.kelompok-cb:checked')).map(cb => cb.value.toUpperCase());
-            const bocRecords = getFilteredBookingRecords(true);
+
+            const startLimit = startDateVal ? new Date(startDateVal + 'T00:00:00') : null;
+            const endLimit = endDateVal ? new Date(endDateVal + 'T23:59:59') : null;
 
             const bocTotalMap = {};
             const bocDatangMap = {};
 
-            bocRecords.forEach(item => {
+            rawBookingData.forEach(item => {
+                if (selectedMra !== 'ALL' && item.mra !== selectedMra) return;
+                
                 if (selectedKelompokList.length > 0) {
                     const op = (item.orderPekerjaan || '').toUpperCase();
                     const matchAny = selectedKelompokList.some(kel => op.includes(kel));
                     if (!matchAny) return;
                 }
 
+                const bocStr = String(item.tglBoc || '').trim();
+                const isValidBoc = bocStr !== '' && bocStr !== '-' && bocStr.toLowerCase() !== 'undefined' && bocStr.toLowerCase() !== 'null';
+                if (!isValidBoc) return;
+
+                if (startLimit || endLimit) {
+                    const bocDate = parseUniversalDate(item.tglBoc);
+                    if (bocDate) {
+                        if (startLimit && bocDate < startLimit) return;
+                        if (endLimit && bocDate > endLimit) return;
+                    } else {
+                        return;
+                    }
+                }
+
                 const mraName = item.mra;
                 if (mraName && mraName !== '-' && mraName !== 'Unassigned') {
                     bocTotalMap[mraName] = (bocTotalMap[mraName] || 0) + 1;
-                    if (isBookingDatang(item)) {
+                    const stUpper = item.status.toUpperCase();
+                    if (stUpper === 'DATANG' || stUpper === 'SBE' || stUpper === 'GRP' || (stUpper.includes('DATANG') && !stUpper.includes('TIDAK') && !stUpper.includes('BELUM'))) {
                         bocDatangMap[mraName] = (bocDatangMap[mraName] || 0) + 1;
                     }
                 }
@@ -1382,21 +1365,27 @@
         function renderMraLeaderboard() {
             const mraStats = {};
             filteredBookingData.forEach(item => {
-                if (!isValidBocRecord(item)) return;
+                const bocStr = String(item.tglBoc || '').trim();
+                const isValidBoc = bocStr !== '' && bocStr !== '-' && bocStr.toLowerCase() !== 'undefined' && bocStr.toLowerCase() !== 'null';
+                if (!isValidBoc) return;
 
                 const name = item.mra;
                 if (!mraStats[name]) mraStats[name] = { total: 0, datang: 0, tidak: 0, belum: 0, batal: 0 };
                 
                 mraStats[name].total++;
-                if (isBookingDatang(item)) {
+                const stUpper = item.status.toUpperCase();
+                if (stUpper === 'DATANG' || stUpper === 'SBE' || stUpper === 'GRP' || (stUpper.includes('DATANG') && !stUpper.includes('TIDAK') && !stUpper.includes('BELUM'))) {
                     mraStats[name].datang++;
-                } else if (isBookingTidakDatang(item)) {
+                } else if (stUpper.includes('TIDAK')) {
                     mraStats[name].tidak++;
-                } else if (isBookingBelumDatang(item)) {
+                } else if (stUpper.includes('BELUM')) {
                     mraStats[name].belum++;
                 }
 
-                if (isBookingBatal(item)) {
+                const bVal = String(item.batal || '').trim();
+                const isBatalColumnFilled = bVal !== '' && bVal !== '-' && bVal.toLowerCase() !== 'undefined';
+                const isStatusBatal = stUpper.includes('BATAL') || stUpper.includes('CANCEL');
+                if (isBatalColumnFilled || isStatusBatal) {
                     mraStats[name].batal++;
                 }
             });
@@ -1440,17 +1429,10 @@
         }
 
         function parseNumericValue(val) {
-            if (val === null || val === undefined || val === '') return 0;
+            if (!val) return 0;
             const strVal = String(val).trim();
-            if (isNaN(strVal) && /^[a-zA-Z\s-]+$/.test(strVal)) return 0;
-            let cleaned = strVal.replace(/[^0-9.,-]/g, "");
-            if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)) {
-                cleaned = cleaned.replace(/\./g, "").replace(",", ".");
-            } else if (/^-?\d+,\d{1,2}$/.test(cleaned)) {
-                cleaned = cleaned.replace(",", ".");
-            } else {
-                cleaned = cleaned.replace(/,/g, "");
-            }
+            if (isNaN(strVal) && /^[a-zA-Z]+$/.test(strVal)) return 0;
+            const cleaned = strVal.replace(/[^0-9.-]+/g,"");
             return parseFloat(cleaned) || 0;
         }
 
@@ -1762,7 +1744,7 @@
             } else {
                 saList.forEach(row => {
                     const growthStr = (row.growth >= 0 ? "+" : "") + row.growth.toFixed(1) + "%";
-                    const badgeClass = row.growth >= 0 ? "bg-emerald-50 text-emerald-600 border-emerald-200" : "bg-rose-50 text-rose-600 border-rose-200";
+                    const badgeClass = row.growth >= 0 ? "bg-emerald-50 text-emerald-600 border-emerald-200" : "bg-rose-50 text-rose-600 border-emerald-200";
 
                     const tr = document.createElement('tr');
                     tr.className = "hover:bg-slate-50 transition-colors";
@@ -1999,10 +1981,6 @@
             });
 
             const sortedYears = Array.from(yearsSet).sort();
-            if (revenueMonthlyComparisonChartInstance) {
-                revenueMonthlyComparisonChartInstance.destroy();
-                revenueMonthlyComparisonChartInstance = null;
-            }
             if (sortedYears.length === 0) return;
 
             const labels = [];
@@ -2054,6 +2032,8 @@
                 order: 1
             });
 
+            if (revenueMonthlyComparisonChartInstance) revenueMonthlyComparisonChartInstance.destroy();
+
             const ctx = document.getElementById('revenueMonthlyComparisonChart').getContext('2d');
             revenueMonthlyComparisonChartInstance = new Chart(ctx, {
                 data: {
@@ -2096,31 +2076,80 @@
         }
 
         function openMraModal(mraName, statusType) {
-            let list = filteredBookingData.filter(d => d.mra === mraName && isValidBocRecord(d));
+            let list = filteredBookingData.filter(d => {
+                if(d.mra !== mraName) return false;
+                const bocStr = String(d.tglBoc || '').trim();
+                return bocStr !== '' && bocStr !== '-' && bocStr.toLowerCase() !== 'undefined' && bocStr.toLowerCase() !== 'null';
+            });
 
             if (statusType === 'TOTAL DATANG') {
-                list = list.filter(isBookingDatang);
+                list = list.filter(d => {
+                    const st = d.status.toUpperCase();
+                    return st === 'DATANG' || st === 'SBE' || st === 'GRP' || (st.includes('DATANG') && !st.includes('TIDAK') && !st.includes('BELUM'));
+                });
             } else if (statusType === 'TIDAK DATANG') {
-                list = list.filter(isBookingTidakDatang);
+                list = list.filter(d => d.status.toUpperCase().includes('TIDAK') || d.status.toUpperCase().includes('CANCEL'));
             } else if (statusType === 'BELUM DATANG') {
-                list = list.filter(isBookingBelumDatang);
+                list = list.filter(d => d.status.toUpperCase().includes('BELUM'));
             } else if (statusType === 'BATAL') {
-                list = list.filter(isBookingBatal);
+                list = list.filter(d => {
+                    const st = d.status.toUpperCase();
+                    const bVal = String(d.batal || '').trim();
+                    const isBatalColumnFilled = bVal !== '' && bVal !== '-' && bVal.toLowerCase() !== 'undefined';
+                    const isStatusBatal = st.includes('BATAL') || st.includes('CANCEL');
+                    return isBatalColumnFilled || isStatusBatal;
+                });
             }
             openBookingModalCustom(`Detail MRA: ${mraName} (${statusType})`, `Menampilkan rincian nopol unit untuk MRA ${mraName}`, list, statusType);
         }
 
         function openBookingModal(type) {
-            let list = getFilteredBookingRecords(true);
+            const startDateVal = document.getElementById('startDate').value;
+            const endDateVal = document.getElementById('endDate').value;
+            const selectedMra = document.getElementById('filterMra').value;
+            const startLimit = startDateVal ? new Date(startDateVal + 'T00:00:00') : null;
+            const endLimit = endDateVal ? new Date(endDateVal + 'T23:59:59') : null;
 
-            if (type === 'TOTAL DATANG' || type === 'SHOW RATE') {
-                list = list.filter(isBookingDatang);
+            let list = rawBookingData.filter(item => {
+                if (selectedMra !== 'ALL' && item.mra !== selectedMra) return false;
+                const bocStr = String(item.tglBoc || '').trim();
+                const isValidBoc = bocStr !== '' && bocStr !== '-' && bocStr.toLowerCase() !== 'undefined' && bocStr.toLowerCase() !== 'null';
+                if (!isValidBoc) return false;
+
+                if (startLimit || endLimit) {
+                    const bocDate = parseUniversalDate(item.tglBoc);
+                    if (bocDate) {
+                        if (startLimit && bocDate < startLimit) return false;
+                        if (endLimit && bocDate > endLimit) return false;
+                    } else {
+                        return false;
+                    }
+                }
+                return true;
+            });
+
+            if (type === 'TOTAL DATANG') {
+                list = list.filter(d => {
+                    const st = d.status.toUpperCase();
+                    return st === 'DATANG' || st === 'SBE' || st === 'GRP' || (st.includes('DATANG') && !st.includes('TIDAK') && !st.includes('BELUM'));
+                });
             } else if (type === 'TIDAK DATANG') {
-                list = list.filter(isBookingTidakDatang);
+                list = list.filter(d => d.status.toUpperCase().includes('TIDAK') || d.status.toUpperCase().includes('CANCEL'));
             } else if (type === 'BELUM DATANG') {
-                list = list.filter(isBookingBelumDatang);
+                list = list.filter(d => d.status.toUpperCase().includes('BELUM'));
             } else if (type === 'BATAL') {
-                list = list.filter(isBookingBatal);
+                list = list.filter(d => {
+                    const st = d.status.toUpperCase();
+                    const bVal = String(d.batal || '').trim();
+                    const isBatalColumnFilled = bVal !== '' && bVal !== '-' && bVal.toLowerCase() !== 'undefined';
+                    const isStatusBatal = st.includes('BATAL') || st.includes('CANCEL');
+                    return isBatalColumnFilled || isStatusBatal;
+                });
+            } else if (type === 'SHOW RATE') {
+                list = list.filter(d => {
+                    const st = d.status.toUpperCase();
+                    return st === 'DATANG' || st === 'SBE' || st === 'GRP' || (st.includes('DATANG') && !st.includes('TIDAK') && !st.includes('BELUM'));
+                });
             }
 
             openBookingModalCustom(`Detail KPI: ${type}`, `Menampilkan daftar rincian kendaraan (${type})`, list, type);
@@ -2168,7 +2197,8 @@
         }
 
         function createBookingRow(item, modalType) {
-            const isTidakDatangOrBatal = isBookingTidakDatang(item) || isBookingBatal(item);
+            const stUpper = item.status.toUpperCase();
+            const isTidakDatang = stUpper.includes('TIDAK') || stUpper.includes('CANCEL') || stUpper.includes('BATAL');
 
             const tr = document.createElement('tr');
             tr.className = "hover:bg-slate-50 transition-colors";
@@ -2181,9 +2211,9 @@
             const isBatalChecked = String(item.batal || '').trim() !== '' && String(item.batal || '').trim() !== '-';
 
             if (isModulTidakDatang) {
-                r1Html = `<input type="date" id="rd1_${item.id}" value="${formatDateForInput(item.resched1Date)}" onchange="handleReschedDate(${item.id}, 1, this.value)" class="bg-slate-50 border border-slate-200 rounded px-1.5 py-1 text-[11px] w-32 font-medium focus:outline-none focus:ring-1 focus:ring-red-500">`;
-                r2Html = `<input type="date" id="rd2_${item.id}" value="${formatDateForInput(item.resched2Date)}" onchange="handleReschedDate(${item.id}, 2, this.value)" class="bg-slate-50 border border-slate-200 rounded px-1.5 py-1 text-[11px] w-32 font-medium focus:outline-none focus:ring-1 focus:ring-red-500">`;
-                r3Html = `<input type="date" id="rd3_${item.id}" value="${formatDateForInput(item.resched3Date)}" onchange="handleReschedDate(${item.id}, 3, this.value)" class="bg-slate-50 border border-slate-200 rounded px-1.5 py-1 text-[11px] w-32 font-medium focus:outline-none focus:ring-1 focus:ring-red-500">`;
+                r1Html = `<input type="date" id="rd1_${item.id}" value="${item.resched1Date ? parseUniversalDate(item.resched1Date)?.toISOString().split('T')[0] || '' : ''}" onchange="handleReschedDate(${item.id}, 1, this.value)" class="bg-slate-50 border border-slate-200 rounded px-1.5 py-1 text-[11px] w-32 font-medium focus:outline-none focus:ring-1 focus:ring-red-500">`;
+                r2Html = `<input type="date" id="rd2_${item.id}" value="${item.resched2Date ? parseUniversalDate(item.resched2Date)?.toISOString().split('T')[0] || '' : ''}" onchange="handleReschedDate(${item.id}, 2, this.value)" class="bg-slate-50 border border-slate-200 rounded px-1.5 py-1 text-[11px] w-32 font-medium focus:outline-none focus:ring-1 focus:ring-red-500">`;
+                r3Html = `<input type="date" id="rd3_${item.id}" value="${item.resched3Date ? parseUniversalDate(item.resched3Date)?.toISOString().split('T')[0] || '' : ''}" onchange="handleReschedDate(${item.id}, 3, this.value)" class="bg-slate-50 border border-slate-200 rounded px-1.5 py-1 text-[11px] w-32 font-medium focus:outline-none focus:ring-1 focus:ring-red-500">`;
                 
                 batalHtml = `<div class="flex items-center justify-center"><input type="checkbox" id="batal_${item.id}" ${isBatalChecked ? 'checked' : ''} onchange="handleBatalCheckbox(${item.id}, this.checked)" class="rounded text-red-600 focus:ring-red-500 w-4 h-4 cursor-pointer"></div>`;
                 
@@ -2201,9 +2231,9 @@
             }
 
             let badgeColor = 'bg-amber-50 text-amber-600 border-amber-200';
-            if (isBookingDatang(item)) {
+            if (stUpper === 'DATANG' || stUpper === 'SBE' || stUpper === 'GRP' || (stUpper.includes('DATANG') && !stUpper.includes('TIDAK') && !stUpper.includes('BELUM'))) {
                 badgeColor = 'bg-emerald-50 text-emerald-600 border-emerald-200';
-            } else if (isTidakDatangOrBatal) {
+            } else if (isTidakDatang) {
                 badgeColor = 'bg-rose-50 text-rose-600 border-rose-200';
             }
 
@@ -2285,9 +2315,6 @@
         }
 
         function refreshModalTableContent() {
-            const modal = document.getElementById('bookingModal');
-            if (!modal || modal.classList.contains('hidden')) return;
-
             const title = document.getElementById('bookingModalTitle').textContent;
             if (title.includes('BOOKING ON CALL')) {
                 openBookingModal('BOOKING ON CALL');
@@ -2314,17 +2341,7 @@
         function closeBookingModal() { document.getElementById('bookingModal').classList.add('hidden'); }
 
         function groupSopByCodeMatrix(masterRows, detailRows) {
-            const normalizeHeader = (val) => String(val || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-            const isBkbHeader = (h) => h === 'tgl bkb' || h === 'tanggal bkb' || h.includes('tgl bkb') || h.includes('tanggal bkb') || h === 'bkb';
-
             const detailMap = {};
-            const detailBkbMap = {};
-
-            let idxDetailBkb = 12;
-            if (detailRows && detailRows.length > 0 && Array.isArray(detailRows[0])) {
-                const dIdx = detailRows[0].findIndex(h => isBkbHeader(normalizeHeader(h)));
-                if (dIdx !== -1) idxDetailBkb = dIdx;
-            }
             
             if (detailRows && detailRows.length > 0) {
                 for (let i = 0; i < detailRows.length; i++) {
@@ -2340,42 +2357,18 @@
                         'Qty': String(r[2] || '1').trim(),
                         'Nama Part': String(r[3] || '').trim()
                     });
-
-                    const dBkb = String(r[idxDetailBkb] || '').trim();
-                    if (dBkb && !detailBkbMap[code]) {
-                        detailBkbMap[code] = formatDisplayDate(dBkb);
-                    }
-                }
-            }
-
-            // Cari baris header asli (di CSV Anda, baris 0 = judul, baris 1 = header kolom "Code,Nama SA,...,TGL BKB")
-            let headerRowIdx = 0;
-            let idxTglBkb = 12; // Default kolom M (0-based index 12)
-
-            if (masterRows && masterRows.length > 0) {
-                for (let rIdx = 0; rIdx < Math.min(5, masterRows.length); rIdx++) {
-                    const row = masterRows[rIdx];
-                    if (!Array.isArray(row)) continue;
-                    const firstCol = normalizeHeader(row[0]);
-                    const bkbColIdx = row.findIndex(h => isBkbHeader(normalizeHeader(h)));
-
-                    if (firstCol === 'code' || bkbColIdx !== -1) {
-                        headerRowIdx = rIdx;
-                        if (bkbColIdx !== -1) idxTglBkb = bkbColIdx;
-                        break;
-                    }
                 }
             }
 
             const map = {};
-            if (masterRows && masterRows.length > headerRowIdx + 1) {
-                for (let i = headerRowIdx + 1; i < masterRows.length; i++) {
+            if (masterRows && masterRows.length > 1) {
+                for (let i = 1; i < masterRows.length; i++) {
                     const r = masterRows[i];
                     if (!r || !r[0]) continue;
                     
                     const originalCode = String(r[0]).trim();
                     const lookupCode = originalCode.toUpperCase();
-                    if (!lookupCode || lookupCode === 'CODE') continue;
+                    if (!lookupCode) continue;
 
                     let items = detailMap[lookupCode];
                     if (!items || items.length === 0) {
@@ -2386,25 +2379,20 @@
                         }];
                     }
 
-                    const rawMasterBkb = String(r[idxTglBkb] || '').trim();
-                    const formattedBkb = rawMasterBkb ? formatDisplayDate(rawMasterBkb) : (detailBkbMap[lookupCode] || '');
-
                     if (!map[lookupCode]) {
                         map[lookupCode] = {
                             Code: originalCode,
                             'Nama SA': String(r[1] || '').trim(),
                             'No Kendaraan': String(r[2] || '').trim(),
-                            'Tanggal Order': formatDisplayDate(String(r[3] || '').trim()),
+                            'Tanggal Order': String(r[3] || '').trim(),
                             'Tipe Order': String(r[4] || '').trim(),
-                            'ETA B/O': formatDisplayDate(String(r[5] || '').trim()),
-                            'Aktual Kedatangan': formatDisplayDate(String(r[6] || '').trim()),
-                            'Tanggal Pasang': formatDisplayDate(String(r[7] || '').trim()),
+                            'ETA B/O': String(r[5] || '').trim(),
+                            'Aktual Kedatangan': String(r[6] || '').trim(),
+                            'Tanggal Pasang': String(r[7] || '').trim(),
                             'Status Part': String(r[8] || '').trim(),
-                            'Tgl BKB': formattedBkb,
+                            'Tgl BKB': String(r[12] || '').trim(),
                             items: items
                         };
-                    } else if (!map[lookupCode]['Tgl BKB'] && formattedBkb) {
-                        map[lookupCode]['Tgl BKB'] = formattedBkb;
                     }
                 }
             }
@@ -2425,30 +2413,12 @@
             });
         }
 
-        function getSopDateFilteredData() {
-            const start = document.getElementById('sop-filter-start')?.value || '';
-            const end = document.getElementById('sop-filter-end')?.value || '';
-            const startLimit = start ? new Date(start + 'T00:00:00') : null;
-            const endLimit = end ? new Date(end + 'T23:59:59') : null;
-
-            return groupedSopData.filter(i => {
-                if (!startLimit && !endLimit) return true;
-                const d = parseUniversalDate(i['Tanggal Order']);
-                if (!d) return false;
-                if (startLimit && d < startLimit) return false;
-                if (endLimit && d > endLimit) return false;
-                return true;
-            });
-        }
-
         function applySopFilters() {
             const search = document.getElementById('sop-search')?.value.toLowerCase() || '';
             const sa = document.getElementById('sop-filter-sa')?.value || '';
             const status = document.getElementById('sop-filter-status')?.value || '';
             const start = document.getElementById('sop-filter-start')?.value || '';
             const end = document.getElementById('sop-filter-end')?.value || '';
-            const startLimit = start ? new Date(start + 'T00:00:00') : null;
-            const endLimit = end ? new Date(end + 'T23:59:59') : null;
 
             filteredSopData = groupedSopData.filter(i => {
                 const codeMatch = String(i['Code'] || '').toLowerCase().includes(search);
@@ -2469,11 +2439,15 @@
                 }
                 
                 let matchesDate = true;
-                if (startLimit || endLimit) {
+                if (start || end) {
                     const d = parseUniversalDate(i['Tanggal Order']);
                     if (d) {
-                        if (startLimit && d < startLimit) matchesDate = false;
-                        if (endLimit && d > endLimit) matchesDate = false;
+                        if (start && d < new Date(start)) matchesDate = false;
+                        if (end) { 
+                            const ed = new Date(end); 
+                            ed.setHours(23,59,59); 
+                            if (d > ed) matchesDate = false; 
+                        }
                     } else {
                         matchesDate = false;
                     }
@@ -2494,7 +2468,24 @@
         }
 
         function renderSopKPIs() {
-            const dateFilteredData = getSopDateFilteredData();
+            const start = document.getElementById('sop-filter-start')?.value || '';
+            const end = document.getElementById('sop-filter-end')?.value || '';
+
+            const dateFilteredData = groupedSopData.filter(i => {
+                if (!start && !end) return true;
+                const d = parseUniversalDate(i['Tanggal Order']);
+                if (d) {
+                    if (start && d < new Date(start)) return false;
+                    if (end) {
+                        const ed = new Date(end);
+                        ed.setHours(23,59,59);
+                        if (d > ed) return false;
+                    }
+                } else {
+                    return false;
+                }
+                return true;
+            });
 
             const getLenByStatus = (st) => {
                 const upperSt = st.trim().toUpperCase();
@@ -2849,7 +2840,24 @@
         function closeSopDetailModal() { document.getElementById('sopDetailModal').classList.add('hidden'); }
 
         function openSopKPIModal(st, title) {
-            const dateFilteredData = getSopDateFilteredData();
+            const start = document.getElementById('sop-filter-start')?.value || '';
+            const end = document.getElementById('sop-filter-end')?.value || '';
+
+            const dateFilteredData = groupedSopData.filter(i => {
+                if (!start && !end) return true;
+                const d = parseUniversalDate(i['Tanggal Order']);
+                if (d) {
+                    if (start && d < new Date(start)) return false;
+                    if (end) {
+                        const ed = new Date(end);
+                        ed.setHours(23,59,59);
+                        if (d > ed) return false;
+                    }
+                } else {
+                    return false;
+                }
+                return true;
+            });
 
             const upperSt = st.trim().toUpperCase();
             const targetList = st ? dateFilteredData.filter(i => {
