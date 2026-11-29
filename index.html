@@ -3485,30 +3485,20 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
             });
         }
 
-        function renderTcareKPIs() {
+       function renderTcareKPIs() {
             const baseData = getTcareDateFilteredBase();
             const totalBooking = baseData.length;
             const validTcare = baseData.filter(i => i.hasValidKode).length;
             const openCount = filteredTcareData.filter(i => i.status.toUpperCase() === 'OPEN').length;
             const closeCount = filteredTcareData.filter(i => i.status.toUpperCase() === 'CLOSE').length;
-
-            let totalQty = 0;
-            const uniquePartKeys = new Set();
-            filteredTcareData.forEach(item => {
-                item.items.forEach(it => {
-                    totalQty += (it.qty || 0);
-                    uniquePartKeys.add(`${it.noPart}__${it.namaPart}`);
-                });
-            });
+            const pctTcare = totalBooking > 0 ? ((validTcare / totalBooking) * 100).toFixed(1) : '0.0';
 
             if (document.getElementById('tcare-kpi-total')) document.getElementById('tcare-kpi-total').innerText = totalBooking.toLocaleString('id-ID');
             if (document.getElementById('tcare-kpi-valid')) document.getElementById('tcare-kpi-valid').innerText = validTcare.toLocaleString('id-ID');
             if (document.getElementById('tcare-kpi-open')) document.getElementById('tcare-kpi-open').innerText = openCount.toLocaleString('id-ID');
             if (document.getElementById('tcare-kpi-close')) document.getElementById('tcare-kpi-close').innerText = closeCount.toLocaleString('id-ID');
-            if (document.getElementById('tcare-kpi-qty')) document.getElementById('tcare-kpi-qty').innerText = totalQty.toLocaleString('id-ID');
-            if (document.getElementById('tcare-kpi-unique-parts')) document.getElementById('tcare-kpi-unique-parts').innerText = uniquePartKeys.size.toLocaleString('id-ID');
+            if (document.getElementById('tcare-kpi-pct')) document.getElementById('tcare-kpi-pct').innerText = `${pctTcare}%`;
         }
-
         function buildTcarePartAggregates() {
             const aggMap = {};
             filteredTcareData.forEach(booking => {
@@ -3884,19 +3874,17 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
             if (type === 'TCARE_VALID') targetList = baseData.filter(i => i.hasValidKode);
             else if (type === 'OPEN') targetList = filteredTcareData.filter(i => i.status.toUpperCase() === 'OPEN');
             else if (type === 'CLOSE') targetList = filteredTcareData.filter(i => i.status.toUpperCase() === 'CLOSE');
-            else if (type === 'MATCHED_PARTS') targetList = filteredTcareData.filter(i => i.isMatchedInMaster);
 
             document.getElementById('tcareKpiModalTitle').innerText = `${title} (${targetList.length} Data)`;
             document.getElementById('tcareKpiModalTableBody').innerHTML = targetList.length === 0
-                ? `<tr><td colspan="7" class="py-6 text-center text-slate-400">Tidak ada data ditemukan.</td></tr>`
+                ? `<tr><td colspan="6" class="py-6 text-center text-slate-400">Tidak ada data ditemukan.</td></tr>`
                 : targetList.map(i => `
                     <tr class="hover:bg-slate-50 transition-colors">
                         <td class="px-4 py-3 font-mono text-[10px] font-bold text-slate-700">${i.noBooking}</td>
                         <td class="px-4 py-3 font-bold text-indigo-600">${i.nopol}</td>
                         <td class="px-4 py-3 text-slate-700">${i.typeKendaraan}</td>
+                        <td class="px-4 py-3 text-slate-600 font-medium">${i.kelompokPekerjaan}</td>
                         <td class="px-4 py-3 font-semibold text-purple-600">${i.bookingTanggal || '-'}</td>
-                        <td class="px-4 py-3 font-mono font-bold text-slate-700">${i.kode}</td>
-                        <td class="px-4 py-3 text-center font-bold text-blue-600">${i.totalQty}</td>
                         <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-[9px] font-bold border ${getTcareStatusBadge(i.status)}">${i.status}</span></td>
                     </tr>
                 `).join('');
