@@ -475,14 +475,15 @@
                 </div>
             </section>
 
-            <!-- KPI CARDS TCARE -->
-            <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+          <!-- KPI CARDS TCARE -->
+            <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
                 <div onclick="openTcareKPIModal('ALL', 'Semua Data Booking')" class="kpi-card bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
                     <div class="flex items-center justify-between text-slate-500">
                         <span class="text-[10px] font-bold uppercase tracking-wider">Total Booking</span>
                         <div class="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg"><i data-lucide="layers" class="w-4 h-4"></i></div>
                     </div>
                     <h3 id="tcare-kpi-total" class="text-2xl font-bold mt-2">0</h3>
+                    <p class="text-[10px] text-transparent mt-1 select-none">-</p>
                 </div>
 
                 <div onclick="openTcareKPIModal('TCARE_VALID', 'Booking dengan Kode TCare Valid')" class="kpi-card bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
@@ -491,6 +492,7 @@
                         <div class="p-1.5 bg-purple-50 text-purple-600 rounded-lg"><i data-lucide="tag" class="w-4 h-4"></i></div>
                     </div>
                     <h3 id="tcare-kpi-valid" class="text-2xl font-bold mt-2 text-purple-600">0</h3>
+                    <p class="text-[10px] text-transparent mt-1 select-none">-</p>
                 </div>
 
                 <div onclick="openTcareKPIModal('OPEN', 'Booking Status Open (Perlu Persiapan Part)')" class="kpi-card bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
@@ -499,6 +501,7 @@
                         <div class="p-1.5 bg-amber-50 text-amber-600 rounded-lg"><i data-lucide="clock" class="w-4 h-4"></i></div>
                     </div>
                     <h3 id="tcare-kpi-open" class="text-2xl font-bold mt-2 text-amber-600">0</h3>
+                    <p class="text-[10px] text-transparent mt-1 select-none">-</p>
                 </div>
 
                 <div onclick="openTcareKPIModal('CLOSE', 'Booking Status Close')" class="kpi-card bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
@@ -507,22 +510,16 @@
                         <div class="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg"><i data-lucide="check-circle-2" class="w-4 h-4"></i></div>
                     </div>
                     <h3 id="tcare-kpi-close" class="text-2xl font-bold mt-2 text-emerald-600">0</h3>
+                    <p class="text-[10px] text-transparent mt-1 select-none">-</p>
                 </div>
 
-                <div onclick="openTcareKPIModal('MATCHED_PARTS', 'Booking Terhubung Master Part')" class="kpi-card bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div onclick="openTcareKPIModal('TCARE_VALID', 'Booking dengan Kode TCare Valid')" class="kpi-card bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
                     <div class="flex items-center justify-between text-blue-600">
-                        <span class="text-[10px] font-bold uppercase tracking-wider">Total Qty Part</span>
-                        <div class="p-1.5 bg-blue-50 text-blue-600 rounded-lg"><i data-lucide="package" class="w-4 h-4"></i></div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider">Presentasi Booking TCare</span>
+                        <div class="p-1.5 bg-blue-50 text-blue-600 rounded-lg"><i data-lucide="trending-up" class="w-4 h-4"></i></div>
                     </div>
-                    <h3 id="tcare-kpi-qty" class="text-2xl font-bold mt-2 text-blue-600">0</h3>
-                </div>
-
-                <div onclick="openTcarePartsSummaryScroll()" class="kpi-card bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-                    <div class="flex items-center justify-between text-rose-600">
-                        <span class="text-[10px] font-bold uppercase tracking-wider">Jenis Part Unik</span>
-                        <div class="p-1.5 bg-rose-50 text-rose-600 rounded-lg"><i data-lucide="boxes" class="w-4 h-4"></i></div>
-                    </div>
-                    <h3 id="tcare-kpi-unique-parts" class="text-2xl font-bold mt-2 text-rose-600">0</h3>
+                    <h3 id="tcare-kpi-pct" class="text-2xl font-bold mt-2 text-blue-600">0.0%</h3>
+                    <p class="text-[10px] text-slate-400 mt-1 font-medium">Booking TCare / Total</p>
                 </div>
             </section>
 
