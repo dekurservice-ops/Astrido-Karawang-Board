@@ -1341,7 +1341,8 @@
                 groupedSopData = groupSopByCodeMatrix(rawSopMasterData, rawDetailPartData);
                 populateSopSAFilter();
                 applySopFilters();
-
+joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRows);
+                applyTcareFilters();
                 if(refreshIcon) refreshIcon.classList.remove('animate-spin');
                 const el = document.getElementById('last-sync-tag');
                 if(el) el.innerText = `Sync: ${new Date().toLocaleTimeString()}`;
@@ -3250,6 +3251,717 @@
         function closeSopKPIModal() { 
             document.getElementById('sopKpiModal').classList.remove('flex');
             document.getElementById('sopKpiModal').classList.add('hidden'); 
+        }
+        // =========================================================================
+        // MODUL BARU: BOOKING SUKU CADANG TCARE (JOIN SHEET BOOKING + SERVIS BERKALA TCARE)
+        // =========================================================================
+        function checkTcareConfigBanner() {
+            const banner = document.getElementById('tcare-config-banner');
+            if (!banner) return;
+            const needsUrl = !CSV_TCARE_BOOKING_URL || CSV_TCARE_BOOKING_URL.startsWith('PASTE_') || !CSV_TCARE_PARTS_URL || CSV_TCARE_PARTS_URL.startsWith('PASTE_');
+            if (needsUrl) banner.classList.remove('hidden');
+            else banner.classList.add('hidden');
+        }
+
+        function handleLocalTcareUpload(event, target) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            Papa.parse(file, {
+                header: false,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    if (target === 'booking') rawTcareBookingRows = results.data;
+                    else rawTcarePartsRows = results.data;
+                    joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRows);
+                    applyTcareFilters();
+                }
+            });
+        }
+
+        function joinTcareBookingAndParts(bookingRows, partsRows) {
+            const partsByKodeMap = {};
+
+            if (partsRows && partsRows.length > 1) {
+                const pHeader = partsRows[0].map(h => String(h || '').trim().toLowerCase());
+                const findCol = (exactList, includeList, fallbackIdx) => {
+                    for (let idx = 0; idx < pHeader.length; idx++) {
+                        if (exactList.includes(pHeader[idx])) return idx;
+                    }
+                    for (let idx = 0; idx < pHeader.length; idx++) {
+                        if (includeList.some(k => pHeader[idx].includes(k))) return idx;
+                    }
+                    return fallbackIdx;
+                };
+
+                const idxPKode = findCol(['kode'], ['kode paket', 'kode tcare', 'kode'], 0);
+                const idxPNoPart = findCol(['no part', 'no. part', 'part no', 'part number'], ['no part', 'part no', 'nomor part', 'kode part'], 1);
+                const idxPNamaPart = findCol(['nama part', 'suku cadang', 'nama suku cadang'], ['nama part', 'suku cadang', 'deskripsi', 'nama item', 'item', 'part name'], 2);
+                const idxPQty = findCol(['qty', 'jumlah'], ['qty', 'jumlah', 'kuantitas'], 3);
+
+                for (let i = 1; i < partsRows.length; i++) {
+                    const r = partsRows[i];
+                    if (!r || r.length === 0) continue;
+
+                    const rawKode = String(r[idxPKode] || '').trim();
+                    const kodeKey = rawKode.toUpperCase();
+                    if (!kodeKey || kodeKey === 'KODE' || kodeKey === '#N/A' || kodeKey === 'N/A' || kodeKey === '-') continue;
+
+                    const noPart = String(idxPNoPart !== -1 ? (r[idxPNoPart] || '') : '').trim();
+                    const namaPart = String(idxPNamaPart !== -1 ? (r[idxPNamaPart] || '') : '').trim();
+                    const rawQtyStr = String(idxPQty !== -1 ? (r[idxPQty] || '') : '1').trim().replace(',', '.');
+                    let qty = parseFloat(rawQtyStr);
+                    if (isNaN(qty) || qty <= 0) qty = (noPart || namaPart) ? 1 : 0;
+
+                    if (!noPart && !namaPart) continue;
+
+                    if (!partsByKodeMap[kodeKey]) partsByKodeMap[kodeKey] = [];
+                    partsByKodeMap[kodeKey].push({
+                        noPart: noPart || '-',
+                        namaPart: namaPart || '-',
+                        qty: qty
+                    });
+                }
+            }
+
+            if (!bookingRows || bookingRows.length <= 1) return [];
+
+            const bHeader = bookingRows[0].map(h => String(h || '').trim().toLowerCase());
+            const findBCol = (exactList, includeList, fallbackIdx) => {
+                for (let idx = 0; idx < bHeader.length; idx++) {
+                    if (exactList.includes(bHeader[idx])) return idx;
+                }
+                for (let idx = 0; idx < bHeader.length; idx++) {
+                    if (includeList.some(k => bHeader[idx].includes(k))) return idx;
+                }
+                return fallbackIdx;
+            };
+
+            const idxNoBooking = findBCol(['no. booking', 'no booking'], ['no. booking', 'no booking'], 0);
+            const idxTglBooking = findBCol(['tgl. booking', 'tgl booking'], ['tgl. booking', 'tgl booking'], 1);
+            const idxNopol = findBCol(['no. polisi', 'no polisi', 'nopol'], ['polisi', 'nopol'], 2);
+            const idxType = findBCol(['type kendaraan', 'tipe kendaraan'], ['type', 'tipe kendaraan'], 3);
+            const idxPelanggan = findBCol(['nama pelanggan', 'pelanggan'], ['pelanggan'], 4);
+            const idxOrder = findBCol(['order'], ['order'], 5);
+            const idxKelompok = findBCol(['kelompok pekerjaan'], ['kelompok'], 6);
+            const idxBookingTgl = findBCol(['booking tanggal', 'tgl service'], ['booking tanggal', 'booking tgl'], 7);
+            const idxPkb = findBCol(['nomor pkb', 'no pkb'], ['pkb'], 8);
+            const idxStatus = findBCol(['status'], ['status'], 9);
+            const idxKodeModel = findBCol(['kode model'], ['kode model'], 10);
+            const idxKodePek = findBCol(['kode pekerjaan'], ['kode pekerjaan'], 11);
+            const idxKode = findBCol(['kode'], ['kode'], 12);
+
+            const bookingMap = {};
+            for (let i = 1; i < bookingRows.length; i++) {
+                const r = bookingRows[i];
+                if (!r || r.length === 0) continue;
+
+                const noBooking = String(r[idxNoBooking] || '').trim();
+                const nopol = String(r[idxNopol] || '').trim();
+                if (!noBooking && !nopol) continue;
+
+                const tglBookingRaw = String(r[idxTglBooking] || '').trim();
+                const typeKendaraan = String(r[idxType] || '').trim();
+                const namaPelanggan = String(r[idxPelanggan] || '').trim();
+                const orderVal = String(r[idxOrder] || '').trim();
+                const kelompokPekerjaan = String(r[idxKelompok] || '').trim();
+                const bookingTanggalRaw = String(r[idxBookingTgl] || '').trim();
+                const nomorPkb = String(r[idxPkb] || '').trim();
+                const status = String(r[idxStatus] || '').trim() || 'Open';
+                const kodeModel = String(r[idxKodeModel] || '').trim();
+                const kodePekerjaan = String(r[idxKodePek] || '').trim();
+                const rawKode = String(r[idxKode] || '').trim();
+
+                const kodeUpper = rawKode.toUpperCase();
+                const hasValidKode = kodeUpper !== '' && kodeUpper !== '#N/A' && kodeUpper !== 'N/A' && kodeUpper !== '#REF!' && kodeUpper !== '#VALUE!' && kodeUpper !== '-';
+                const matchedParts = hasValidKode ? (partsByKodeMap[kodeUpper] || []) : [];
+                const totalQty = matchedParts.reduce((sum, it) => sum + (it.qty || 0), 0);
+
+                const dedupeKey = noBooking ? noBooking.toUpperCase() : `ROW_${i}`;
+                if (!bookingMap[dedupeKey]) {
+                    bookingMap[dedupeKey] = {
+                        noBooking: noBooking || '-',
+                        tglBooking: formatDisplayDate(tglBookingRaw),
+                        rawTglBooking: tglBookingRaw,
+                        nopol: nopol || '-',
+                        typeKendaraan: typeKendaraan || '-',
+                        namaPelanggan: namaPelanggan || '-',
+                        order: orderVal || '-',
+                        kelompokPekerjaan: kelompokPekerjaan || '-',
+                        bookingTanggal: formatDisplayDate(bookingTanggalRaw),
+                        rawBookingTanggal: bookingTanggalRaw,
+                        nomorPkb: nomorPkb || '-',
+                        status: status,
+                        kodeModel: kodeModel || '-',
+                        kodePekerjaan: kodePekerjaan || '-',
+                        kode: hasValidKode ? rawKode : '#N/A',
+                        kodeUpper: hasValidKode ? kodeUpper : '',
+                        hasValidKode: hasValidKode,
+                        isMatchedInMaster: matchedParts.length > 0,
+                        items: matchedParts,
+                        totalQty: totalQty
+                    };
+                } else if (namaPelanggan && !bookingMap[dedupeKey].namaPelanggan.includes(namaPelanggan)) {
+                    bookingMap[dedupeKey].namaPelanggan += ` / ${namaPelanggan}`;
+                }
+            }
+
+            return Object.values(bookingMap);
+        }
+
+        function applyTcareFilters() {
+            const search = (document.getElementById('tcare-search')?.value || '').toLowerCase().trim();
+            const status = document.getElementById('tcare-filter-status')?.value || '';
+            const kodeFilter = document.getElementById('tcare-filter-kode')?.value || 'VALID_ONLY';
+            const start = document.getElementById('tcare-filter-start')?.value || '';
+            const end = document.getElementById('tcare-filter-end')?.value || '';
+
+            const startDate = start ? new Date(start + 'T00:00:00') : null;
+            const endDate = end ? new Date(end + 'T23:59:59') : null;
+
+            filteredTcareData = joinedTcareData.filter(item => {
+                if (search) {
+                    const textMatch =
+                        item.noBooking.toLowerCase().includes(search) ||
+                        item.nopol.toLowerCase().includes(search) ||
+                        item.typeKendaraan.toLowerCase().includes(search) ||
+                        item.namaPelanggan.toLowerCase().includes(search) ||
+                        item.kelompokPekerjaan.toLowerCase().includes(search) ||
+                        item.kode.toLowerCase().includes(search) ||
+                        item.items.some(it =>
+                            it.noPart.toLowerCase().includes(search) ||
+                            it.namaPart.toLowerCase().includes(search)
+                        );
+                    if (!textMatch) return false;
+                }
+
+                if (status && item.status.toUpperCase() !== status.toUpperCase()) return false;
+
+                if (kodeFilter === 'VALID_ONLY' && !item.hasValidKode) return false;
+                if (kodeFilter === 'MATCHED_ONLY' && !item.isMatchedInMaster) return false;
+                if (kodeFilter === 'UNMATCHED_VALID' && (!item.hasValidKode || item.isMatchedInMaster)) return false;
+
+                if (startDate || endDate) {
+                    const d = parseUniversalDate(item.rawBookingTanggal || item.bookingTanggal);
+                    if (!d) return false;
+                    if (startDate && d < startDate) return false;
+                    if (endDate && d > endDate) return false;
+                }
+
+                return true;
+            });
+
+            filteredTcareData.sort((a, b) => {
+                const da = parseUniversalDate(a.rawBookingTanggal || a.bookingTanggal) || 0;
+                const db = parseUniversalDate(b.rawBookingTanggal || b.bookingTanggal) || 0;
+                return da - db;
+            });
+
+            updateTcareUI();
+        }
+
+        function updateTcareUI() {
+            renderTcareKPIs();
+            buildTcarePartAggregates();
+            renderTcarePartsSummaryTable();
+            renderTcareTable();
+            renderTcareCharts();
+
+            const countEl = document.getElementById('tcare-data-count');
+            if (countEl) countEl.innerText = `${filteredTcareData.length} Records`;
+        }
+
+        function getTcareDateFilteredBase() {
+            const start = document.getElementById('tcare-filter-start')?.value || '';
+            const end = document.getElementById('tcare-filter-end')?.value || '';
+            const startDate = start ? new Date(start + 'T00:00:00') : null;
+            const endDate = end ? new Date(end + 'T23:59:59') : null;
+
+            return joinedTcareData.filter(item => {
+                if (!startDate && !endDate) return true;
+                const d = parseUniversalDate(item.rawBookingTanggal || item.bookingTanggal);
+                if (!d) return false;
+                if (startDate && d < startDate) return false;
+                if (endDate && d > endDate) return false;
+                return true;
+            });
+        }
+
+        function renderTcareKPIs() {
+            const baseData = getTcareDateFilteredBase();
+            const totalBooking = baseData.length;
+            const validTcare = baseData.filter(i => i.hasValidKode).length;
+            const openCount = filteredTcareData.filter(i => i.status.toUpperCase() === 'OPEN').length;
+            const closeCount = filteredTcareData.filter(i => i.status.toUpperCase() === 'CLOSE').length;
+
+            let totalQty = 0;
+            const uniquePartKeys = new Set();
+            filteredTcareData.forEach(item => {
+                item.items.forEach(it => {
+                    totalQty += (it.qty || 0);
+                    uniquePartKeys.add(`${it.noPart}__${it.namaPart}`);
+                });
+            });
+
+            if (document.getElementById('tcare-kpi-total')) document.getElementById('tcare-kpi-total').innerText = totalBooking.toLocaleString('id-ID');
+            if (document.getElementById('tcare-kpi-valid')) document.getElementById('tcare-kpi-valid').innerText = validTcare.toLocaleString('id-ID');
+            if (document.getElementById('tcare-kpi-open')) document.getElementById('tcare-kpi-open').innerText = openCount.toLocaleString('id-ID');
+            if (document.getElementById('tcare-kpi-close')) document.getElementById('tcare-kpi-close').innerText = closeCount.toLocaleString('id-ID');
+            if (document.getElementById('tcare-kpi-qty')) document.getElementById('tcare-kpi-qty').innerText = totalQty.toLocaleString('id-ID');
+            if (document.getElementById('tcare-kpi-unique-parts')) document.getElementById('tcare-kpi-unique-parts').innerText = uniquePartKeys.size.toLocaleString('id-ID');
+        }
+
+        function buildTcarePartAggregates() {
+            const aggMap = {};
+            filteredTcareData.forEach(booking => {
+                booking.items.forEach(it => {
+                    const key = (it.noPart && it.noPart !== '-') ? `${it.noPart.toUpperCase()}__${it.namaPart.toUpperCase()}` : it.namaPart.toUpperCase();
+                    if (!aggMap[key]) {
+                        aggMap[key] = {
+                            key: key,
+                            noPart: it.noPart,
+                            namaPart: it.namaPart,
+                            totalQty: 0,
+                            nopolSet: new Set(),
+                            records: []
+                        };
+                    }
+                    aggMap[key].totalQty += (it.qty || 0);
+                    aggMap[key].nopolSet.add(booking.nopol);
+                    aggMap[key].records.push({
+                        noBooking: booking.noBooking,
+                        nopol: booking.nopol,
+                        typeKendaraan: booking.typeKendaraan,
+                        bookingTanggal: booking.bookingTanggal,
+                        kode: booking.kode,
+                        status: booking.status,
+                        qty: it.qty
+                    });
+                });
+            });
+
+            tcarePartAggregates = Object.values(aggMap).sort((a, b) => b.totalQty - a.totalQty || b.nopolSet.size - a.nopolSet.size);
+        }
+
+        function renderTcarePartsSummaryTable() {
+            const tbody = document.getElementById('tcare-parts-summary-body');
+            const countEl = document.getElementById('tcare-parts-summary-count');
+            if (!tbody) return;
+
+            if (countEl) countEl.innerText = `${tcarePartAggregates.length} Jenis Part`;
+
+            if (tcarePartAggregates.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Belum ada data suku cadang pada filter tanggal/status yang dipilih.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = tcarePartAggregates.map((agg, idx) => {
+                const nopolList = Array.from(agg.nopolSet);
+                const previewNopol = nopolList.slice(0, 4).join(', ') + (nopolList.length > 4 ? ` (+${nopolList.length - 4} lainnya)` : '');
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors cursor-pointer" onclick="openTcarePartModalByIndex(${idx})">
+                        <td class="px-4 py-3 font-mono font-bold text-indigo-600">${agg.noPart}</td>
+                        <td class="px-4 py-3 font-semibold text-slate-800">${agg.namaPart}</td>
+                        <td class="px-4 py-3 text-center"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">${agg.totalQty}</span></td>
+                        <td class="px-4 py-3 text-center font-bold text-slate-700">${nopolList.length} Unit</td>
+                        <td class="px-4 py-3 text-slate-600 font-medium">${previewNopol}</td>
+                        <td class="px-4 py-3 text-center text-slate-400 hover:text-indigo-600"><i data-lucide="eye" class="w-4 h-4 mx-auto"></i></td>
+                    </tr>`;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function getTcareStatusBadge(status) {
+            const s = (status || '').trim().toUpperCase();
+            if (s === 'CLOSE') return 'bg-emerald-50 text-emerald-700 border-emerald-300 font-bold';
+            if (s === 'OPEN') return 'bg-amber-50 text-amber-700 border-amber-300 font-bold';
+            return 'bg-slate-100 text-slate-600 border-slate-200';
+        }
+
+        function renderTcareTable() {
+            const tbody = document.getElementById('tcare-table-body');
+            if (!tbody) return;
+
+            if (filteredTcareData.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400">Tidak ada data booking yang cocok dengan filter saat ini.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filteredTcareData.map((i, idx) => {
+                let partBadge = '';
+                if (!i.hasValidKode) {
+                    partBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">Non-TCare (#N/A)</span>`;
+                } else if (i.isMatchedInMaster) {
+                    partBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">${i.items.length} Item (${i.totalQty} Qty)</span>`;
+                } else {
+                    partBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200">Belum Ada di Master Part</span>`;
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors cursor-pointer" onclick="showTcareDetail(${idx})">
+                        <td class="px-4 py-3.5 font-mono text-slate-700 text-[11px] font-bold">${i.noBooking}</td>
+                        <td class="px-4 py-3.5 font-bold text-indigo-600">${i.nopol}</td>
+                        <td class="px-4 py-3.5 text-slate-700 font-medium">${i.typeKendaraan}</td>
+                        <td class="px-4 py-3.5 text-slate-600 font-medium">${i.kelompokPekerjaan}</td>
+                        <td class="px-4 py-3.5 font-semibold text-purple-600">${i.bookingTanggal || '-'}</td>
+                        <td class="px-4 py-3.5 font-mono text-[11px] font-bold ${i.hasValidKode ? 'text-slate-800' : 'text-slate-400'}">${i.kode}</td>
+                        <td class="px-4 py-3.5 text-center">${partBadge}</td>
+                        <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold border ${getTcareStatusBadge(i.status)}">${i.status}</span></td>
+                        <td class="px-4 py-3.5 text-center text-slate-400 hover:text-indigo-600"><i data-lucide="eye" class="w-4 h-4 mx-auto"></i></td>
+                    </tr>`;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function renderTcareCharts() {
+            Object.values(tcareCharts).forEach(c => c.destroy());
+
+            // 1. Top Suku Cadang (Total Qty)
+            const topParts = tcarePartAggregates.slice(0, 10);
+            const ctxTop = document.getElementById('tcareTopPartChart');
+            if (ctxTop) {
+                tcareCharts.top = new Chart(ctxTop.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: topParts.map(x => x.noPart !== '-' ? x.noPart : x.namaPart.slice(0, 18)),
+                        datasets: [{
+                            label: 'Total Qty',
+                            data: topParts.map(x => x.totalQty),
+                            backgroundColor: '#6366f1',
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: function(event, elements) {
+                            if (elements && elements.length > 0) {
+                                const index = elements[0].index;
+                                if (topParts[index]) openTcarePartModal(topParts[index]);
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            datalabels: {
+                                anchor: 'end',
+                                align: 'top',
+                                color: '#312e81',
+                                font: { weight: 'bold', size: 10 },
+                                formatter: (val) => val > 0 ? val : ''
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    title: (items) => {
+                                        const p = topParts[items[0].dataIndex];
+                                        return p ? `${p.noPart} - ${p.namaPart}` : '';
+                                    },
+                                    label: (ctx) => {
+                                        const p = topParts[ctx.dataIndex];
+                                        return ` Total Qty: ${ctx.parsed.y} (${p ? p.nopolSet.size : 0} Unit)`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false } },
+                            y: { beginAtZero: true, ticks: { precision: 0 }, grace: '15%' }
+                        }
+                    }
+                });
+            }
+
+            // 2. Analisa Status & Relasi Part (3D Doughnut)
+            let openMatched = 0, closeMatched = 0, validUnmatched = 0, nonTcare = 0, totalQtyAll = 0;
+            filteredTcareData.forEach(i => {
+                totalQtyAll += (i.totalQty || 0);
+                if (!i.hasValidKode) {
+                    nonTcare++;
+                } else if (!i.isMatchedInMaster) {
+                    validUnmatched++;
+                } else if (i.status.toUpperCase() === 'OPEN') {
+                    openMatched++;
+                } else {
+                    closeMatched++;
+                }
+            });
+
+            if (document.getElementById('tcare-stat-filtered')) document.getElementById('tcare-stat-filtered').innerText = filteredTcareData.length;
+            if (document.getElementById('tcare-stat-matched')) document.getElementById('tcare-stat-matched').innerText = openMatched + closeMatched;
+            if (document.getElementById('tcare-stat-open')) document.getElementById('tcare-stat-open').innerText = filteredTcareData.filter(i => i.status.toUpperCase() === 'OPEN').length;
+            if (document.getElementById('tcare-stat-qty')) document.getElementById('tcare-stat-qty').innerText = totalQtyAll;
+
+            const ctxRatio = document.getElementById('tcareStatusRatioChart');
+            if (ctxRatio) {
+                tcareCharts.ratio = new Chart(ctxRatio.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Open (Ada Part)', 'Close (Ada Part)', 'Belum Ada Master Part', 'Non-TCare (#N/A)'],
+                        datasets: [{
+                            data: [openMatched, closeMatched, validUnmatched, nonTcare],
+                            backgroundColor: ['#f59e0b', '#10b981', '#ef4444', '#94a3b8'],
+                            borderWidth: 2,
+                            borderColor: '#ffffff',
+                            hoverOffset: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '65%',
+                        plugins: {
+                            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } },
+                            datalabels: {
+                                color: '#ffffff',
+                                font: { weight: 'bold', size: 11 },
+                                formatter: (value) => value > 0 ? value : ''
+                            }
+                        }
+                    }
+                });
+            }
+
+            // 3. Distribusi Booking & Kebutuhan Qty Part per Booking Tanggal
+            tcareDateBucketsMap = {};
+            filteredTcareData.forEach(item => {
+                const pDate = parseUniversalDate(item.rawBookingTanggal || item.bookingTanggal);
+                if (!pDate) return;
+                const sortKey = `${pDate.getFullYear()}-${String(pDate.getMonth() + 1).padStart(2, '0')}-${String(pDate.getDate()).padStart(2, '0')}`;
+                if (!tcareDateBucketsMap[sortKey]) {
+                    tcareDateBucketsMap[sortKey] = {
+                        sortKey: sortKey,
+                        label: item.bookingTanggal || sortKey,
+                        unitCount: 0,
+                        totalQty: 0,
+                        bookings: []
+                    };
+                }
+                tcareDateBucketsMap[sortKey].unitCount++;
+                tcareDateBucketsMap[sortKey].totalQty += (item.totalQty || 0);
+                tcareDateBucketsMap[sortKey].bookings.push(item);
+            });
+
+            const sortedDateKeys = Object.keys(tcareDateBucketsMap).sort();
+            const totalDays = sortedDateKeys.length;
+            const avgQty = totalDays > 0 ? (totalQtyAll / totalDays).toFixed(1) : '0';
+
+            if (document.getElementById('tcare-total-dates')) document.getElementById('tcare-total-dates').innerText = totalDays;
+            if (document.getElementById('tcare-avg-qty-day')) document.getElementById('tcare-avg-qty-day').innerText = avgQty;
+
+            const ctxDate = document.getElementById('tcareDateTrendChart');
+            if (ctxDate) {
+                tcareCharts.dateTrend = new Chart(ctxDate.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: sortedDateKeys.map(k => tcareDateBucketsMap[k].label),
+                        datasets: [
+                            {
+                                label: 'Total Qty Part',
+                                data: sortedDateKeys.map(k => tcareDateBucketsMap[k].totalQty),
+                                backgroundColor: '#10b981',
+                                borderRadius: 6
+                            },
+                            {
+                                label: 'Jumlah Unit Booking',
+                                data: sortedDateKeys.map(k => tcareDateBucketsMap[k].unitCount),
+                                backgroundColor: '#6366f1',
+                                borderRadius: 6
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: function(event, elements) {
+                            if (elements && elements.length > 0) {
+                                const index = elements[0].index;
+                                const key = sortedDateKeys[index];
+                                if (key) openTcareDateModal(key);
+                            }
+                        },
+                        plugins: {
+                            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+                            datalabels: {
+                                anchor: 'end',
+                                align: 'top',
+                                color: '#1e293b',
+                                font: { weight: 'bold', size: 9 },
+                                formatter: (val) => val > 0 ? val : ''
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false } },
+                            y: { beginAtZero: true, ticks: { precision: 0 }, grace: '15%' }
+                        }
+                    }
+                });
+            }
+        }
+
+        function openTcarePartModalByIndex(idx) {
+            const agg = tcarePartAggregates[idx];
+            if (agg) openTcarePartModal(agg);
+        }
+
+        function openTcarePartModal(agg) {
+            document.getElementById('tcarePartModalTitle').innerText = `Suku Cadang: ${agg.noPart} - ${agg.namaPart}`;
+            document.getElementById('tcarePartModalSubtitle').innerText = `Total ${agg.nopolSet.size} Kendaraan (${agg.records.length} Booking) membutuhkan suku cadang ini`;
+            document.getElementById('tcarePartModalTotalQty').innerText = `Total Qty: ${agg.totalQty}`;
+
+            const tbody = document.getElementById('tcarePartModalTableBody');
+            tbody.innerHTML = agg.records.map(r => `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-4 py-3 font-mono font-bold text-slate-700">${r.noBooking}</td>
+                    <td class="px-4 py-3 font-bold text-indigo-600">${r.nopol}</td>
+                    <td class="px-4 py-3 text-slate-700">${r.typeKendaraan}</td>
+                    <td class="px-4 py-3 font-semibold text-purple-600">${r.bookingTanggal}</td>
+                    <td class="px-4 py-3 font-mono text-slate-700">${r.kode}</td>
+                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${getTcareStatusBadge(r.status)}">${r.status}</span></td>
+                    <td class="px-4 py-3 text-center font-bold text-blue-600">${r.qty}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('tcarePartClickModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeTcarePartModal() {
+            document.getElementById('tcarePartClickModal').classList.add('hidden');
+        }
+
+        function openTcareDateModal(dateKey) {
+            const bucket = tcareDateBucketsMap[dateKey];
+            if (!bucket) return;
+
+            document.getElementById('tcareDateModalTitle').innerText = `Rekap Kebutuhan Part Tanggal: ${bucket.label}`;
+            document.getElementById('tcareDateModalSubtitle').innerText = `${bucket.unitCount} Kendaraan Booking | Total ${bucket.totalQty} Qty Suku Cadang`;
+
+            const datePartMap = {};
+            bucket.bookings.forEach(b => {
+                b.items.forEach(it => {
+                    const pKey = `${it.noPart}__${it.namaPart}`;
+                    if (!datePartMap[pKey]) {
+                        datePartMap[pKey] = { noPart: it.noPart, namaPart: it.namaPart, totalQty: 0, nopols: new Set() };
+                    }
+                    datePartMap[pKey].totalQty += (it.qty || 0);
+                    datePartMap[pKey].nopols.add(b.nopol);
+                });
+            });
+
+            const partList = Object.values(datePartMap).sort((a, b) => b.totalQty - a.totalQty);
+            const partsBody = document.getElementById('tcareDateModalPartsBody');
+            partsBody.innerHTML = partList.length === 0
+                ? `<tr><td colspan="4" class="py-4 text-center text-slate-400">Tidak ada suku cadang terdaftar pada tanggal ini.</td></tr>`
+                : partList.map(p => `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-3 py-2.5 font-mono font-bold text-indigo-600">${p.noPart}</td>
+                        <td class="px-3 py-2.5 font-medium text-slate-800">${p.namaPart}</td>
+                        <td class="px-3 py-2.5 text-center font-bold text-blue-600">${p.totalQty}</td>
+                        <td class="px-3 py-2.5 text-slate-600 font-medium">${Array.from(p.nopols).join(', ')}</td>
+                    </tr>
+                `).join('');
+
+            const vehiclesBody = document.getElementById('tcareDateModalVehiclesBody');
+            vehiclesBody.innerHTML = bucket.bookings.map(b => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-3 py-2.5 font-mono font-bold text-slate-700">${b.noBooking}</td>
+                    <td class="px-3 py-2.5 font-bold text-indigo-600">${b.nopol}</td>
+                    <td class="px-3 py-2.5 text-slate-700">${b.typeKendaraan}</td>
+                    <td class="px-3 py-2.5 font-mono text-slate-700">${b.kode}</td>
+                    <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${getTcareStatusBadge(b.status)}">${b.status}</span></td>
+                </tr>
+            `).join('');
+
+            document.getElementById('tcareDateClickModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeTcareDateModal() {
+            document.getElementById('tcareDateClickModal').classList.add('hidden');
+        }
+
+        function openTcareKPIModal(type, title) {
+            const baseData = getTcareDateFilteredBase();
+            let targetList = baseData;
+
+            if (type === 'TCARE_VALID') targetList = baseData.filter(i => i.hasValidKode);
+            else if (type === 'OPEN') targetList = filteredTcareData.filter(i => i.status.toUpperCase() === 'OPEN');
+            else if (type === 'CLOSE') targetList = filteredTcareData.filter(i => i.status.toUpperCase() === 'CLOSE');
+            else if (type === 'MATCHED_PARTS') targetList = filteredTcareData.filter(i => i.isMatchedInMaster);
+
+            document.getElementById('tcareKpiModalTitle').innerText = `${title} (${targetList.length} Data)`;
+            document.getElementById('tcareKpiModalTableBody').innerHTML = targetList.length === 0
+                ? `<tr><td colspan="7" class="py-6 text-center text-slate-400">Tidak ada data ditemukan.</td></tr>`
+                : targetList.map(i => `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-4 py-3 font-mono text-[10px] font-bold text-slate-700">${i.noBooking}</td>
+                        <td class="px-4 py-3 font-bold text-indigo-600">${i.nopol}</td>
+                        <td class="px-4 py-3 text-slate-700">${i.typeKendaraan}</td>
+                        <td class="px-4 py-3 font-semibold text-purple-600">${i.bookingTanggal || '-'}</td>
+                        <td class="px-4 py-3 font-mono font-bold text-slate-700">${i.kode}</td>
+                        <td class="px-4 py-3 text-center font-bold text-blue-600">${i.totalQty}</td>
+                        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-[9px] font-bold border ${getTcareStatusBadge(i.status)}">${i.status}</span></td>
+                    </tr>
+                `).join('');
+
+            document.getElementById('tcareKpiModal').classList.add('flex');
+            document.getElementById('tcareKpiModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeTcareKPIModal() {
+            document.getElementById('tcareKpiModal').classList.remove('flex');
+            document.getElementById('tcareKpiModal').classList.add('hidden');
+        }
+
+        function openTcarePartsSummaryScroll() {
+            const el = document.getElementById('tcare-parts-summary-section');
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function showTcareDetail(idx) {
+            const i = filteredTcareData[idx];
+            if (!i) return;
+
+            const partsListHtml = i.items.length === 0
+                ? `<div class="bg-white p-3 rounded-xl border border-slate-200 text-center text-slate-400 text-xs">Tidak ada data suku cadang terhubung untuk kode <strong>${i.kode}</strong>.</div>`
+                : i.items.map(it => `
+                    <div class="bg-white p-2.5 rounded-xl border border-slate-200 mb-2 shadow-sm">
+                        <p class="text-slate-800 font-semibold text-xs mt-0.5 truncate-part" title="${it.noPart} - ${it.namaPart}"><strong class="font-mono text-indigo-600">${it.noPart}</strong> - ${it.namaPart}</p>
+                        <p class="text-[10px] text-slate-500 mt-1 font-bold">Qty: <span class="text-indigo-600">${it.qty}</span></p>
+                    </div>
+                `).join('');
+
+            document.getElementById('tcareModalContent').innerHTML = `
+                <div class="grid grid-cols-2 gap-4 text-xs">
+                    <div class="col-span-2 bg-slate-50 p-4 rounded-2xl border border-slate-100 text-center">
+                        <p class="text-[9px] font-bold text-slate-400 uppercase mb-1">No. Booking / Kode Paket</p>
+                        <p class="font-mono text-indigo-600 font-bold text-sm">${i.noBooking} &bull; ${i.kode}</p>
+                    </div>
+                    <div class="col-span-2 bg-slate-100/70 p-3 rounded-2xl max-h-52 overflow-y-auto">
+                        <p class="text-[9px] font-bold text-slate-400 uppercase mb-2">Daftar Suku Cadang (Total Qty: ${i.totalQty})</p>
+                        <div class="space-y-1">${partsListHtml}</div>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-2xl">
+                        <p class="text-[9px] font-bold text-slate-400 uppercase mb-1">No Polisi</p>
+                        <p class="font-bold text-indigo-600 uppercase">${i.nopol}</p>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-2xl">
+                        <p class="text-[9px] font-bold text-slate-400 uppercase mb-1">Pelanggan</p>
+                        <p class="font-bold text-slate-800">${i.namaPelanggan}</p>
+                    </div>
+                    <div class="space-y-2">
+                        <div><p class="text-[9px] font-bold text-slate-400 uppercase">Type Kendaraan</p><p class="font-semibold text-slate-700">${i.typeKendaraan}</p></div>
+                        <div><p class="text-[9px] font-bold text-slate-400 uppercase">Kelompok Pekerjaan</p><p class="font-semibold text-slate-700">${i.kelompokPekerjaan}</p></div>
+                    </div>
+                    <div class="space-y-2">
+                        <div><p class="text-[9px] font-bold text-slate-400 uppercase">Booking Tanggal</p><p class="font-semibold text-purple-600">${i.bookingTanggal || '-'}</p></div>
+                        <div><p class="text-[9px] font-bold text-slate-400 uppercase">Status</p><span class="px-2 py-0.5 rounded text-[9px] font-bold border ${getTcareStatusBadge(i.status)}">${i.status}</span></div>
+                    </div>
+                </div>`;
+            document.getElementById('tcareDetailModal').classList.remove('hidden');
+        }
+
+        function closeTcareDetailModal() {
+            document.getElementById('tcareDetailModal').classList.add('hidden');
         }
     </script>
 </body>
