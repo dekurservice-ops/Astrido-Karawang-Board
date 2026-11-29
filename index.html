@@ -1152,7 +1152,12 @@
         const CSV_SOP_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTy6Jw4Pl9ZICjYYrL-NfxDzOCC_P9uDrqaQN_9vBQ1Z4RWVUlEYGpH8EcXVHOq8grhhc1tXDKS2dwF/pub?gid=1031419132&single=true&output=csv';
         const CSV_DETAIL_PART_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTIDLFkByyO5KJDw2vLnF2kxcj1lSoDEeN_Hw9fnYOEnmXvuZuzynN1ncnaGsudHALaj-DR0nzMHB0j/pub?gid=539769690&single=true&output=csv';
         const CSV_REVENUE_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSJZFlXUlafjoXxaloZYYNXCBFTUAhtSSgb7c5rdLYxPoE3DRt6HTg6J-aIhOPg44xQs3VeZP1-3yuV/pub?gid=0&single=true&output=csv';
+// === ISI LINK PUBLISH CSV GOOGLE SHEETS UNTUK MODUL BOOKING SUKU CADANG TCARE ===
+        const CSV_TCARE_BOOKING_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQzSBqlLqv5wQDRBwH4DL3PxTfMhmuOIQVQb7KOlVwrQ1q0XIzaTFpnn7BT85HP4CeLWZP4C4NlPfIz/pub?gid=14617173&single=true&output=csv';
+        const CSV_TCARE_PARTS_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQzSBqlLqv5wQDRBwH4DL3PxTfMhmuOIQVQb7KOlVwrQ1q0XIzaTFpnn7BT85HP4CeLWZP4C4NlPfIz/pub?gid=0&single=true&output=csv';
 
+        let rawTcareBookingRows = [], rawTcarePartsRows = [], joinedTcareData = [], filteredTcareData = [], tcareCharts = {};
+        let tcarePartAggregates = [], tcareDateBucketsMap = {};
         let rawBookingData = [], filteredBookingData = [];
         let trendChartInstance = null, sumberChartInstance = null, bocPerMraChartInstance = null;
         let rawSopMasterData = [], rawDetailPartData = [], groupedSopData = [], filteredSopData = [], sopCharts = {};
