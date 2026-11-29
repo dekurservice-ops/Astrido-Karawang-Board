@@ -1320,6 +1320,22 @@
                             resolve();
                         }
                     });
+                }),
+                new Promise(resolve => {
+                    if (!CSV_TCARE_BOOKING_URL || CSV_TCARE_BOOKING_URL.startsWith('PASTE_')) return resolve();
+                    Papa.parse(CSV_TCARE_BOOKING_URL + cacheBuster, {
+                        download: true, header: false, skipEmptyLines: true,
+                        complete: function(results) { rawTcareBookingRows = results.data; resolve(); },
+                        error: () => resolve()
+                    });
+                }),
+                new Promise(resolve => {
+                    if (!CSV_TCARE_PARTS_URL || CSV_TCARE_PARTS_URL.startsWith('PASTE_')) return resolve();
+                    Papa.parse(CSV_TCARE_PARTS_URL + cacheBuster, {
+                        download: true, header: false, skipEmptyLines: true,
+                        complete: function(results) { rawTcarePartsRows = results.data; resolve(); },
+                        error: () => resolve()
+                    });
                 })
             ]).then(() => {
                 groupedSopData = groupSopByCodeMatrix(rawSopMasterData, rawDetailPartData);
