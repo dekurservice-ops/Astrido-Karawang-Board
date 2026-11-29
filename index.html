@@ -1219,36 +1219,49 @@
         function switchView(viewName) {
             const bookingView = document.getElementById('view-booking');
             const sopView = document.getElementById('view-sop');
+            const tcareView = document.getElementById('view-tcare');
             const revenueView = document.getElementById('view-revenue');
             
             const navBooking = document.getElementById('nav-booking');
             const navSop = document.getElementById('nav-sop');
+            const navTcare = document.getElementById('nav-tcare');
             const navRevenue = document.getElementById('nav-revenue');
             
             const pageTitle = document.getElementById('page-title');
             const pageSubtitle = document.getElementById('page-subtitle');
 
-            navBooking.className = "w-full flex items-center gap-3 px-4 py-3 text-slate-600 hover:bg-slate-50 font-semibold rounded-xl transition-all";
-            navSop.className = "w-full flex items-center gap-3 px-4 py-3 text-slate-600 hover:bg-slate-50 font-semibold rounded-xl transition-all";
-            navRevenue.className = "w-full flex items-center gap-3 px-4 py-3 text-slate-600 hover:bg-slate-50 font-semibold rounded-xl transition-all";
+            const inactiveNavClass = "w-full flex items-center gap-3 px-4 py-3 text-slate-600 hover:bg-slate-50 font-semibold rounded-xl transition-all";
+            const activeNavClass = "w-full flex items-center gap-3 px-4 py-3 bg-red-50 text-red-600 font-semibold rounded-xl transition-all";
+
+            navBooking.className = inactiveNavClass;
+            navSop.className = inactiveNavClass;
+            navTcare.className = inactiveNavClass;
+            navRevenue.className = inactiveNavClass;
 
             bookingView.classList.add('hidden');
             sopView.classList.add('hidden');
+            tcareView.classList.add('hidden');
             revenueView.classList.add('hidden');
 
             if (viewName === 'booking') {
                 bookingView.classList.remove('hidden');
-                navBooking.className = "w-full flex items-center gap-3 px-4 py-3 bg-red-50 text-red-600 font-semibold rounded-xl transition-all";
+                navBooking.className = activeNavClass;
                 pageTitle.textContent = "Astrido Karawang Booking Analytics";
                 pageSubtitle.textContent = "Monitoring Kedatangan & Performance Booking MRA";
             } else if (viewName === 'sop') {
                 sopView.classList.remove('hidden');
-                navSop.className = "w-full flex items-center gap-3 px-4 py-3 bg-red-50 text-red-600 font-semibold rounded-xl transition-all";
+                navSop.className = activeNavClass;
                 pageTitle.textContent = "Astrido Karawang Special Order Part";
                 pageSubtitle.textContent = "Monitoring Pesanan Suku Cadang Khusus";
+            } else if (viewName === 'tcare') {
+                tcareView.classList.remove('hidden');
+                navTcare.className = activeNavClass;
+                pageTitle.textContent = "Astrido Karawang Booking Suku Cadang TCare";
+                pageSubtitle.textContent = "Monitoring Kebutuhan Suku Cadang & Qty Berdasarkan Booking TCare";
+                applyTcareFilters();
             } else if (viewName === 'revenue') {
                 revenueView.classList.remove('hidden');
-                navRevenue.className = "w-full flex items-center gap-3 px-4 py-3 bg-red-50 text-red-600 font-semibold rounded-xl transition-all";
+                navRevenue.className = activeNavClass;
                 pageTitle.textContent = "Astrido Karawang Pendapatan Bengkel";
                 pageSubtitle.textContent = "Rekapitulasi Jasa, Part, Bahan, Oli, Sublet & DPP";
             }
