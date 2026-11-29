@@ -1168,7 +1168,12 @@
 
         Chart.register(ChartDataLabels);
 
-        document.addEventListener('DOMContentLoaded', () => {
+        document.addEventListener('DOMContentLoaded',checkTcareConfigBanner();
+            ['tcare-search', 'tcare-filter-status', 'tcare-filter-kode', 'tcare-filter-start', 'tcare-filter-end'].forEach(id => {
+                const el = document.getElementById(id);
+                if(el) el.addEventListener('input', applyTcareFilters);
+                if(el && el.tagName === 'SELECT') el.addEventListener('change', applyTcareFilters);
+            }); () => {
             lucide.createIcons();
             fetchAllData();
 
