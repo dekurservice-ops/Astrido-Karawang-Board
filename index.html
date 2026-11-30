@@ -3387,9 +3387,10 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
 
                 const kodeUpper = rawKode.toUpperCase();
                 const hasValidKode = kodeUpper !== '' && kodeUpper !== '#N/A' && kodeUpper !== 'N/A' && kodeUpper !== '#REF!' && kodeUpper !== '#VALUE!' && kodeUpper !== '-';
-                const normKodeUpper = hasValidKode ? normalizeTransKode(kodeUpper) : '';
+               const normKodeUpper = hasValidKode ? normalizeTransKode(kodeUpper) : '';
+                const compactKodeUpper = hasValidKode ? compactTransKode(kodeUpper) : '';
                 const matchedParts = hasValidKode
-                    ? (partsByKodeExactMap[kodeUpper] || partsByKodeNormMap[normKodeUpper] || [])
+                    ? (partsByKodeExactMap[kodeUpper] || partsByKodeNormMap[normKodeUpper] || partsByKodeCompactMap[compactKodeUpper] || [])
                     : [];
                 const totalQty = matchedParts.reduce((sum, it) => sum + (it.qty || 0), 0);
 
