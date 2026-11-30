@@ -3476,9 +3476,30 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
             if (document.getElementById('tcare-kpi-close')) document.getElementById('tcare-kpi-close').innerText = closeCount.toLocaleString('id-ID');
             if (document.getElementById('tcare-kpi-pct')) document.getElementById('tcare-kpi-pct').innerText = `${pctTcare}%`;
         }
+        function getTcareH3TargetDate() {
+            const now = new Date();
+            return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3);
+        }
+
         function buildTcarePartAggregates() {
             const aggMap = {};
-            filteredTcareData.forEach(booking => {
+            const targetH3 = getTcareH3TargetDate();
+            const statusFilter = (document.getElementById('tcare-filter-status')?.value || '').trim().toUpperCase();
+
+            // Logika: Permintaan hari ini untuk kendaraan dengan Booking Tanggal = H+3
+            const h3Bookings = joinedTcareData.filter(booking => {
+                if (!booking.hasValidKode) return false;
+                if (statusFilter && booking.status.toUpperCase() !== statusFilter) return false;
+
+                const bDate = parseUniversalDate(booking.rawBookingTanggal || booking.bookingTanggal);
+                if (!bDate) return false;
+
+                return bDate.getFullYear() === targetH3.getFullYear() &&
+                       bDate.getMonth() === targetH3.getMonth() &&
+                       bDate.getDate() === targetH3.getDate();
+            });
+
+            h3Bookings.forEach(booking => {
                 booking.items.forEach(it => {
                     const key = (it.noPart && it.noPart !== '-') ? `${it.noPart.toUpperCase()}__${it.namaPart.toUpperCase()}` : it.namaPart.toUpperCase();
                     if (!aggMap[key]) {
@@ -3511,16 +3532,24 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
         function renderTcarePartsSummaryTable() {
             const tbody = document.getElementById('tcare-parts-summary-body');
             const countEl = document.getElementById('tcare-parts-summary-count');
+            const subtitleEl = document.getElementById('tcare-parts-summary-subtitle');
             if (!tbody) return;
+
+            const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const fmtLocal = (d) => `${String(d.getDate()).padStart(2, '0')}-${monthsShort[d.getMonth()]}-${String(d.getFullYear()).slice(-2)}`;
+            const todayStr = fmtLocal(new Date());
+            const h3Str = fmtLocal(getTcareH3TargetDate());
+
+            if (subtitleEl) {
+                subtitleEl.innerHTML = `Permintaan tgl hari ini (<strong>${todayStr}</strong>) untuk kendaraan Booking Tgl H+3 (<strong>${h3Str}</strong>). Klik baris untuk melihat daftar No. Polisi.`;
+            }
 
             if (countEl) countEl.innerText = `${tcarePartAggregates.length} Jenis Part`;
 
             if (tcarePartAggregates.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Belum ada data suku cadang pada filter tanggal/status yang dipilih.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Tidak ada permintaan suku cadang TCare untuk kendaraan booking tanggal H+3 (${h3Str}).</td></tr>`;
                 return;
-            }
-
-            tbody.innerHTML = tcarePartAggregates.map((agg, idx) => {
+            }            tbody.innerHTML = tcarePartAggregates.map((agg, idx) => {
                 const nopolList = Array.from(agg.nopolSet);
                 const previewNopol = nopolList.slice(0, 4).join(', ') + (nopolList.length > 4 ? ` (+${nopolList.length - 4} lainnya)` : '');
                 return `
