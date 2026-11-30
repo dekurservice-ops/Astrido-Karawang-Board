@@ -3570,17 +3570,23 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
         function renderTcareCharts() {
             Object.values(tcareCharts).forEach(c => c.destroy());
 
-            // 1. Top Suku Cadang (Total Qty)
-            const topParts = tcarePartAggregates.slice(0, 10);
+            // 1. Jumlah Unit per Type Kendaraan (Diurutkan dari Terbesar)
+            const unitTypeMap = {};
+            filteredTcareData.forEach(i => {
+                const typeName = (i.typeKendaraan || '-').trim() || '-';
+                unitTypeMap[typeName] = (unitTypeMap[typeName] || 0) + 1;
+            });
+            const sortedUnitTypes = Object.entries(unitTypeMap).sort((a, b) => b[1] - a[1]);
+
             const ctxTop = document.getElementById('tcareTopPartChart');
             if (ctxTop) {
                 tcareCharts.top = new Chart(ctxTop.getContext('2d'), {
                     type: 'bar',
                     data: {
-                        labels: topParts.map(x => x.noPart !== '-' ? x.noPart : x.namaPart.slice(0, 18)),
+                        labels: sortedUnitTypes.map(x => x[0]),
                         datasets: [{
-                            label: 'Total Qty',
-                            data: topParts.map(x => x.totalQty),
+                            label: 'Jumlah Unit',
+                            data: sortedUnitTypes.map(x => x[1]),
                             backgroundColor: '#6366f1',
                             borderRadius: 6
                         }]
@@ -3591,7 +3597,11 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                         onClick: function(event, elements) {
                             if (elements && elements.length > 0) {
                                 const index = elements[0].index;
-                                if (topParts[index]) openTcarePartModal(topParts[index]);
+                                const selectedType = sortedUnitTypes[index]?.[0];
+                                if (selectedType) {
+                                    const list = filteredTcareData.filter(i => ((i.typeKendaraan || '-').trim() || '-') === selectedType);
+                                    openTcareGroupModal(`Type Kendaraan: ${selectedType}`, list);
+                                }
                             }
                         },
                         plugins: {
@@ -3605,75 +3615,96 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                             },
                             tooltip: {
                                 callbacks: {
-                                    title: (items) => {
-                                        const p = topParts[items[0].dataIndex];
-                                        return p ? `${p.noPart} - ${p.namaPart}` : '';
-                                    },
-                                    label: (ctx) => {
-                                        const p = topParts[ctx.dataIndex];
-                                        return ` Total Qty: ${ctx.parsed.y} (${p ? p.nopolSet.size : 0} Unit)`;
-                                    }
+                                    label: (ctx) => ` Jumlah Unit: ${ctx.parsed.y}`
                                 }
                             }
                         },
                         scales: {
-                            x: { grid: { display: false } },
+                            x: { grid: { display: false }, ticks: { autoSkip: false, font: { size: 10 } } },
                             y: { beginAtZero: true, ticks: { precision: 0 }, grace: '15%' }
                         }
                     }
                 });
             }
 
-            // 2. Analisa Status & Relasi Part (3D Doughnut)
-            let openMatched = 0, closeMatched = 0, validUnmatched = 0, nonTcare = 0, totalQtyAll = 0;
+            // 2. Jumlah per Kelompok Pekerjaan (Batang Horizontal, Diurutkan dari Terbesar)
+            const kelompokMap = {};
+            let totalQtyAll = 0;
             filteredTcareData.forEach(i => {
                 totalQtyAll += (i.totalQty || 0);
-                if (!i.hasValidKode) {
-                    nonTcare++;
-                } else if (!i.isMatchedInMaster) {
-                    validUnmatched++;
-                } else if (i.status.toUpperCase() === 'OPEN') {
-                    openMatched++;
-                } else {
-                    closeMatched++;
-                }
+                const kelName = (i.kelompokPekerjaan || '-').trim() || '-';
+                kelompokMap[kelName] = (kelompokMap[kelName] || 0) + 1;
             });
-
-            if (document.getElementById('tcare-stat-filtered')) document.getElementById('tcare-stat-filtered').innerText = filteredTcareData.length;
-            if (document.getElementById('tcare-stat-matched')) document.getElementById('tcare-stat-matched').innerText = openMatched + closeMatched;
-            if (document.getElementById('tcare-stat-open')) document.getElementById('tcare-stat-open').innerText = filteredTcareData.filter(i => i.status.toUpperCase() === 'OPEN').length;
-            if (document.getElementById('tcare-stat-qty')) document.getElementById('tcare-stat-qty').innerText = totalQtyAll;
+            const sortedKelompok = Object.entries(kelompokMap).sort((a, b) => b[1] - a[1]);
 
             const ctxRatio = document.getElementById('tcareStatusRatioChart');
             if (ctxRatio) {
                 tcareCharts.ratio = new Chart(ctxRatio.getContext('2d'), {
-                    type: 'doughnut',
+                    type: 'bar',
                     data: {
-                        labels: ['Open (Ada Part)', 'Close (Ada Part)', 'Belum Ada Master Part', 'Non-TCare (#N/A)'],
+                        labels: sortedKelompok.map(x => x[0]),
                         datasets: [{
-                            data: [openMatched, closeMatched, validUnmatched, nonTcare],
-                            backgroundColor: ['#f59e0b', '#10b981', '#ef4444', '#94a3b8'],
-                            borderWidth: 2,
-                            borderColor: '#ffffff',
-                            hoverOffset: 6
+                            label: 'Jumlah Booking',
+                            data: sortedKelompok.map(x => x[1]),
+                            backgroundColor: '#10b981',
+                            borderRadius: 6
                         }]
                     },
                     options: {
+                        indexAxis: 'y',
                         responsive: true,
                         maintainAspectRatio: false,
-                        cutout: '65%',
-                        plugins: {
-                            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } },
-                            datalabels: {
-                                color: '#ffffff',
-                                font: { weight: 'bold', size: 11 },
-                                formatter: (value) => value > 0 ? value : ''
+                        onClick: function(event, elements) {
+                            if (elements && elements.length > 0) {
+                                const index = elements[0].index;
+                                const selectedKel = sortedKelompok[index]?.[0];
+                                if (selectedKel) {
+                                    const list = filteredTcareData.filter(i => ((i.kelompokPekerjaan || '-').trim() || '-') === selectedKel);
+                                    openTcareGroupModal(`Kelompok Pekerjaan: ${selectedKel}`, list);
+                                }
                             }
+                        },
+                        plugins: {
+                            legend: { display: false },
+                            datalabels: {
+                                anchor: 'end',
+                                align: 'right',
+                                color: '#1e293b',
+                                font: { weight: 'bold', size: 10 },
+                                formatter: (val) => val > 0 ? val : ''
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: (ctx) => ` Jumlah Unit: ${ctx.parsed.x}`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { beginAtZero: true, ticks: { precision: 0 }, grace: '15%' },
+                            y: { grid: { display: false }, ticks: { autoSkip: false, font: { size: 10 } } }
                         }
                     }
                 });
             }
+            function openTcareGroupModal(title, targetList) {
+            document.getElementById('tcareKpiModalTitle').innerText = `${title} (${targetList.length} Data)`;
+            document.getElementById('tcareKpiModalTableBody').innerHTML = targetList.length === 0
+                ? `<tr><td colspan="6" class="py-6 text-center text-slate-400">Tidak ada data ditemukan.</td></tr>`
+                : targetList.map(i => `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-4 py-3 font-mono text-[10px] font-bold text-slate-700">${i.noBooking}</td>
+                        <td class="px-4 py-3 font-bold text-indigo-600">${i.nopol}</td>
+                        <td class="px-4 py-3 text-slate-700">${i.typeKendaraan}</td>
+                        <td class="px-4 py-3 text-slate-600 font-medium">${i.kelompokPekerjaan}</td>
+                        <td class="px-4 py-3 font-semibold text-purple-600">${i.bookingTanggal || '-'}</td>
+                        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-[9px] font-bold border ${getTcareStatusBadge(i.status)}">${i.status}</span></td>
+                    </tr>
+                `).join('');
 
+            document.getElementById('tcareKpiModal').classList.add('flex');
+            document.getElementById('tcareKpiModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
             // 3. Distribusi Booking & Kebutuhan Qty Part per Booking Tanggal
             tcareDateBucketsMap = {};
             filteredTcareData.forEach(item => {
