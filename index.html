@@ -3619,10 +3619,11 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
         function renderTcareCharts() {
             Object.values(tcareCharts).forEach(c => c.destroy());
 
-          // 1. Kelompok Model Kendaraan TCare (Kolom K / Kode Model, Diurutkan dari Terbesar)
+         // 1. Kelompok Model Kendaraan TCare (Kolom K / Kode Model, AT & CVT disamakan, Diurutkan dari Terbesar)
+            const normalizeModelLabel = (val) => String(val || '-').trim().replace(/(^|[^A-Za-z0-9])(CVT|AT)(?=$|[^A-Za-z0-9])/gi, '$1AT/CVT') || '-';
             const kodeModelMap = {};
             filteredTcareData.forEach(i => {
-                const modelName = (i.kodeModel || '-').trim() || '-';
+                const modelName = normalizeModelLabel(i.kodeModel);
                 kodeModelMap[modelName] = (kodeModelMap[modelName] || 0) + 1;
             });
             const sortedKodeModels = Object.entries(kodeModelMap).sort((a, b) => b[1] - a[1]);
@@ -3648,12 +3649,11 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                                 const index = elements[0].index;
                                 const selectedModel = sortedKodeModels[index]?.[0];
                                 if (selectedModel) {
-                                    const list = filteredTcareData.filter(i => ((i.kodeModel || '-').trim() || '-') === selectedModel);
+                                    const list = filteredTcareData.filter(i => normalizeModelLabel(i.kodeModel) === selectedModel);
                                     openTcareGroupModal(`Kode Model TCare: ${selectedModel}`, list);
                                 }
                             }
-                        },
-                        plugins: {
+                        },                        plugins: {
                             legend: { display: false },
                             datalabels: {
                                 anchor: 'end',
