@@ -3634,7 +3634,18 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
             Object.values(tcareCharts).forEach(c => c.destroy());
 
          // 1. Kelompok Model Kendaraan TCare (Kolom K / Kode Model, AT & CVT disamakan, Diurutkan dari Terbesar)
-            const normalizeModelLabel = (val) => String(val || '-').trim().replace(/(^|[^A-Za-z0-9])(CVT|AT)(?=$|[^A-Za-z0-9])/gi, '$1AT/CVT') || '-';
+            const normalizeModelLabel = (val) => {
+                let s = String(val || '-').trim().toUpperCase().replace(/\s+/g, ' ');
+                if (!s || s === '-') return '-';
+                s = s.replace(/(?:AT\s*[/&-]\s*CVT|CVT\s*[/&-]\s*AT)/g, 'AT/CVT');
+                if (!s.includes('AT/CVT')) {
+                    s = s.replace(/(^|[^A-Z0-9])A\s*[/.-]\s*T(?=$|[^A-Z0-9])/g, '$1AT/CVT');
+                    s = s.replace(/([A-Z0-9])C\s*[/.-]?\s*V\s*[/.-]?\s*T/g, '$1 AT/CVT');
+                    s = s.replace(/(^|[^A-Z0-9])C\s*[/.-]?\s*V\s*[/.-]?\s*T/g, '$1AT/CVT');
+                    s = s.replace(/(^|[^A-Z0-9])AT(?=$|[^A-Z0-9])/g, '$1AT/CVT');
+                }
+                return s.replace(/\s+/g, ' ').trim();
+            };
             const kodeModelMap = {};
             filteredTcareData.forEach(i => {
                 const modelName = normalizeModelLabel(i.kodeModel);
