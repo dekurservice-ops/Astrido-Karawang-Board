@@ -3677,75 +3677,7 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                         }
                     }
                 });
-            }            // 3. Distribusi Booking & Kebutuhan Qty Part per Booking Tanggal
-            tcareDateBucketsMap = {};
-            filteredTcareData.forEach(item => {
-                const pDate = parseUniversalDate(item.rawBookingTanggal || item.bookingTanggal);
-                if (!pDate) return;
-                const sortKey = `${pDate.getFullYear()}-${String(pDate.getMonth() + 1).padStart(2, '0')}-${String(pDate.getDate()).padStart(2, '0')}`;
-                if (!tcareDateBucketsMap[sortKey]) {
-                    tcareDateBucketsMap[sortKey] = {
-                        sortKey: sortKey,
-                        label: item.bookingTanggal || sortKey,
-                        unitCount: 0,
-                        totalQty: 0,
-                        bookings: []
-                    };
-                }
-                tcareDateBucketsMap[sortKey].unitCount++;
-                tcareDateBucketsMap[sortKey].totalQty += (item.totalQty || 0);
-                tcareDateBucketsMap[sortKey].bookings.push(item);
-            });
-
-            const sortedDateKeys = Object.keys(tcareDateBucketsMap).sort();
-            const totalDays = sortedDateKeys.length;
-            const avgQty = totalDays > 0 ? (totalQtyAll / totalDays).toFixed(1) : '0';
-
-            if (document.getElementById('tcare-total-dates')) document.getElementById('tcare-total-dates').innerText = totalDays;
-            if (document.getElementById('tcare-avg-qty-day')) document.getElementById('tcare-avg-qty-day').innerText = avgQty;
-
-            const ctxDate = document.getElementById('tcareDateTrendChart');
-            if (ctxDate) {
-                tcareCharts.dateTrend = new Chart(ctxDate.getContext('2d'), {
-                    type: 'bar',
-                    data: {
-                        labels: sortedDateKeys.map(k => tcareDateBucketsMap[k].label),
-                        datasets: [
-                            {
-                                label: 'Total Qty Part',
-                                data: sortedDateKeys.map(k => tcareDateBucketsMap[k].totalQty),
-                                backgroundColor: '#10b981',
-                                borderRadius: 6
-                            },
-                            {
-                                label: 'Jumlah Unit Booking',
-                                data: sortedDateKeys.map(k => tcareDateBucketsMap[k].unitCount),
-                                backgroundColor: '#6366f1',
-                                borderRadius: 6
-                            }
-                        ]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        onClick: function(event, elements) {
-                            if (elements && elements.length > 0) {
-                                const index = elements[0].index;
-                                const key = sortedDateKeys[index];
-                                if (key) openTcareDateModal(key);
-                            }
-                        },
-                        plugins: {
-                            legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
-                            datalabels: {
-                                anchor: 'end',
-                                align: 'top',
-                                color: '#1e293b',
-                                font: { weight: 'bold', size: 9 },
-                                formatter: (val) => val > 0 ? val : ''
-                            }
-                        },
-                       scales: {
+            }                                   scales: {
                             x: { grid: { display: false } },
                             y: { beginAtZero: true, ticks: { precision: 0 }, grace: '15%' }
                         }
