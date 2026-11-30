@@ -3310,12 +3310,17 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
 
                     if (!noPart && !namaPart) continue;
 
-                    if (!partsByKodeMap[kodeKey]) partsByKodeMap[kodeKey] = [];
-                    partsByKodeMap[kodeKey].push({
+                    if (!partsByKodeExactMap[kodeKey]) partsByKodeExactMap[kodeKey] = [];
+                    partsByKodeExactMap[kodeKey].push({
                         noPart: noPart || '-',
                         namaPart: namaPart || '-',
                         qty: qty
                     });
+
+                    const normKodeKey = normalizeTransKode(kodeKey);
+                    if (!partsByKodeNormMap[normKodeKey]) {
+                        partsByKodeNormMap[normKodeKey] = partsByKodeExactMap[kodeKey];
+                    }
                 }
             }
 
