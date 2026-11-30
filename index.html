@@ -524,26 +524,13 @@
             </section>
 
             <!-- FILTER BAR TCARE -->
-            <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-                <div>
-                    <label class="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Pencarian</label>
-                    <input type="text" id="tcare-search" placeholder="No Pol / No Booking / Kode / Part..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-red-500 outline-none text-xs font-semibold">
-                </div>
+            <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                     <label class="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Status Booking</label>
                     <select id="tcare-filter-status" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none">
                         <option value="">Semua Status</option>
                         <option value="Open">Open</option>
                         <option value="Close">Close</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Filter Kode TCare</label>
-                    <select id="tcare-filter-kode" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none">
-                        <option value="VALID_ONLY" selected>Hanya Kode TCare Valid</option>
-                        <option value="MATCHED_ONLY">Kode Cocok Master Part</option>
-                        <option value="UNMATCHED_VALID">Kode Valid Belum Ada Master Part</option>
-                        <option value="ALL">Semua Booking (Termasuk #N/A)</option>
                     </select>
                 </div>
                 <div>
@@ -1175,7 +1162,7 @@
                 if(el && el.tagName === 'SELECT') el.addEventListener('change', applySopFilters);
             });
 
-            ['tcare-search', 'tcare-filter-status', 'tcare-filter-kode', 'tcare-filter-start', 'tcare-filter-end'].forEach(id => {
+           ['tcare-filter-status', 'tcare-filter-start', 'tcare-filter-end'].forEach(id => {
                 const el = document.getElementById(id);
                 if(el) el.addEventListener('input', applyTcareFilters);
                 if(el && el.tagName === 'SELECT') el.addEventListener('change', applyTcareFilters);
@@ -3406,10 +3393,8 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
             return Object.values(bookingMap);
         }
 
-        function applyTcareFilters() {
-            const search = (document.getElementById('tcare-search')?.value || '').toLowerCase().trim();
+       function applyTcareFilters() {
             const status = document.getElementById('tcare-filter-status')?.value || '';
-            const kodeFilter = document.getElementById('tcare-filter-kode')?.value || 'VALID_ONLY';
             const start = document.getElementById('tcare-filter-start')?.value || '';
             const end = document.getElementById('tcare-filter-end')?.value || '';
 
@@ -3417,26 +3402,9 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
             const endDate = end ? new Date(end + 'T23:59:59') : null;
 
             filteredTcareData = joinedTcareData.filter(item => {
-                if (search) {
-                    const textMatch =
-                        item.noBooking.toLowerCase().includes(search) ||
-                        item.nopol.toLowerCase().includes(search) ||
-                        item.typeKendaraan.toLowerCase().includes(search) ||
-                        item.namaPelanggan.toLowerCase().includes(search) ||
-                        item.kelompokPekerjaan.toLowerCase().includes(search) ||
-                        item.kode.toLowerCase().includes(search) ||
-                        item.items.some(it =>
-                            it.noPart.toLowerCase().includes(search) ||
-                            it.namaPart.toLowerCase().includes(search)
-                        );
-                    if (!textMatch) return false;
-                }
+                if (!item.hasValidKode) return false; // Tetap hanya menampilkan Kode TCare Valid (default sebelumnya)
 
                 if (status && item.status.toUpperCase() !== status.toUpperCase()) return false;
-
-                if (kodeFilter === 'VALID_ONLY' && !item.hasValidKode) return false;
-                if (kodeFilter === 'MATCHED_ONLY' && !item.isMatchedInMaster) return false;
-                if (kodeFilter === 'UNMATCHED_VALID' && (!item.hasValidKode || item.isMatchedInMaster)) return false;
 
                 if (startDate || endDate) {
                     const d = parseUniversalDate(item.rawBookingTanggal || item.bookingTanggal);
