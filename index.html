@@ -3243,8 +3243,9 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
         }
 
         function joinTcareBookingAndParts(bookingRows, partsRows) {
-            const partsByKodeMap = {};
-
+            const partsByKodeExactMap = {};
+            const partsByKodeNormMap = {};
+            const normalizeTransKode = (val) => String(val || '').trim().toUpperCase().replace(/(^|[^A-Z0-9])CVT(?=$|[^A-Z0-9])/g, '$1AT');
             if (partsRows && partsRows.length > 1) {
                 const pHeader = partsRows[0].map(h => String(h || '').trim().toLowerCase());
                 const findCol = (exactList, includeList, fallbackIdx) => {
