@@ -3760,7 +3760,7 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                                 formatter: (val) => val > 0 ? val : ''
                             }
                         },
-                        scales: {
+                       scales: {
                             x: { grid: { display: false } },
                             y: { beginAtZero: true, ticks: { precision: 0 }, grace: '15%' }
                         }
@@ -3769,8 +3769,27 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
             }
         }
 
-        function openTcarePartModalByIndex(idx) {
-            const agg = tcarePartAggregates[idx];
+        function openTcareGroupModal(title, targetList) {
+            document.getElementById('tcareKpiModalTitle').innerText = `${title} (${targetList.length} Data)`;
+            document.getElementById('tcareKpiModalTableBody').innerHTML = targetList.length === 0
+                ? `<tr><td colspan="6" class="py-6 text-center text-slate-400">Tidak ada data ditemukan.</td></tr>`
+                : targetList.map(i => `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-4 py-3 font-mono text-[10px] font-bold text-slate-700">${i.noBooking}</td>
+                        <td class="px-4 py-3 font-bold text-indigo-600">${i.nopol}</td>
+                        <td class="px-4 py-3 text-slate-700">${i.typeKendaraan}</td>
+                        <td class="px-4 py-3 text-slate-600 font-medium">${i.kelompokPekerjaan}</td>
+                        <td class="px-4 py-3 font-semibold text-purple-600">${i.bookingTanggal || '-'}</td>
+                        <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-[9px] font-bold border ${getTcareStatusBadge(i.status)}">${i.status}</span></td>
+                    </tr>
+                `).join('');
+
+            document.getElementById('tcareKpiModal').classList.add('flex');
+            document.getElementById('tcareKpiModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function openTcarePartModalByIndex(idx) {            const agg = tcarePartAggregates[idx];
             if (agg) openTcarePartModal(agg);
         }
 
