@@ -3329,6 +3329,11 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                     if (!partsByKodeNormMap[normKodeKey]) {
                         partsByKodeNormMap[normKodeKey] = partsByKodeExactMap[kodeKey];
                     }
+
+                    const compactKodeKey = compactTransKode(kodeKey);
+                    if (!partsByKodeCompactMap[compactKodeKey]) {
+                        partsByKodeCompactMap[compactKodeKey] = partsByKodeExactMap[kodeKey];
+                    }
                 }
             }
 
