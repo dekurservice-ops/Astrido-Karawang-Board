@@ -3258,10 +3258,41 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                 };
 
                 const idxPKode = findCol(['kode'], ['kode paket', 'kode tcare', 'kode'], 0);
-                const idxPNoPart = findCol(['no part', 'no. part', 'part no', 'part number'], ['no part', 'part no', 'nomor part', 'kode part'], 1);
-                const idxPNamaPart = findCol(['nama part', 'suku cadang', 'nama suku cadang'], ['nama part', 'suku cadang', 'deskripsi', 'nama item', 'item', 'part name'], 2);
-                const idxPQty = findCol(['qty', 'jumlah'], ['qty', 'jumlah', 'kuantitas'], 3);
 
+                // Ambil No Part dari kolom "Nomor Suku Cadang" atau langsung Kolom D (index 3)
+                let idxPNoPart = -1;
+                for (let idx = 0; idx < pHeader.length; idx++) {
+                    if (pHeader[idx].includes('nomor suku cadang') || pHeader[idx].includes('no suku cadang') || pHeader[idx].includes('no. suku cadang')) {
+                        idxPNoPart = idx;
+                        break;
+                    }
+                }
+                if (idxPNoPart === -1) idxPNoPart = 3; // Kolom D
+
+                const findOtherCol = (exactList, includeList, excludeIndices, fallbackIdx) => {
+                    for (let idx = 0; idx < pHeader.length; idx++) {
+                        if (excludeIndices.includes(idx)) continue;
+                        if (exactList.includes(pHeader[idx])) return idx;
+                    }
+                    for (let idx = 0; idx < pHeader.length; idx++) {
+                        if (excludeIndices.includes(idx)) continue;
+                        if (includeList.some(k => pHeader[idx].includes(k))) return idx;
+                    }
+                    return fallbackIdx;
+                };
+
+                const idxPNamaPart = findOtherCol(
+                    ['nama part', 'nama suku cadang', 'suku cadang'],
+                    ['nama part', 'nama suku cadang', 'suku cadang', 'deskripsi', 'nama item', 'item', 'part name'],
+                    [idxPKode, idxPNoPart],
+                    2
+                );
+                const idxPQty = findOtherCol(
+                    ['qty', 'jumlah'],
+                    ['qty', 'jumlah', 'kuantitas'],
+                    [idxPKode, idxPNoPart, idxPNamaPart],
+                    -1
+                );
                 for (let i = 1; i < partsRows.length; i++) {
                     const r = partsRows[i];
                     if (!r || r.length === 0) continue;
