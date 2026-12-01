@@ -1420,6 +1420,10 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                 const batalVal = String(r[13] || '').trim();
                 const rem = String(r[14] || '').trim();
 
+                const caiRaw = String(r[15] || '').trim().toUpperCase();
+                const isCaiChecked = caiRaw === 'YA' || caiRaw === 'TRUE' || caiRaw === '1' || caiRaw === 'CAI';
+                const finalStatus = isCaiChecked ? 'DATANG' : status;
+
                 result.push({
                     id: i - 1,
                     sheetRow: i + 1,
@@ -1429,7 +1433,8 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                     tglBoc: formatDisplayDate(tglBoc),
                     tglService: formatDisplayDate(tglService),
                     mra,
-                    status,
+                    status: finalStatus,
+                    originalStatus: status,
                     resched1Date: r1Dt,
                     resched2Date: r2Dt,
                     resched3Date: r3Dt,
@@ -1437,9 +1442,9 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                     resched2Raw: toInputDateValue(r2Dt),
                     resched3Raw: toInputDateValue(r3Dt),
                     batal: batalVal,
+                    cai: isCaiChecked ? 'YA' : '',
                     remarks: rem
-                });
-            }
+                });            }
             return result;
         }
 
