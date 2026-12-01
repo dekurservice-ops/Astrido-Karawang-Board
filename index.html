@@ -1380,6 +1380,14 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
             const year = String(parsed.getFullYear()).slice(-2);
             return `${day}-${month}-${year}`;
         }
+        function toInputDateValue(dateStr) {
+            const d = parseUniversalDate(dateStr);
+            if (!d) return '';
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
 
         function formatShortIDR(val) {
             if (val === 0 || isNaN(val)) return '0';
