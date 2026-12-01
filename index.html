@@ -2525,10 +2525,12 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
             const thead = document.getElementById('bookingModalTableHeader');
             const tbody = document.getElementById('bookingModalTableBody');
             
-            const upperModalType = (modalType || '').toUpperCase();
+           const upperModalType = (modalType || '').toUpperCase();
             const isModulTidakDatang = upperModalType === 'TIDAK DATANG' || upperModalType.includes('TIDAK DATANG');
+            const isModulBelumDatang = upperModalType === 'BELUM DATANG' || upperModalType.includes('BELUM DATANG');
+            const isModulEditable = isModulTidakDatang || isModulBelumDatang;
 
-            let headerActionHtml = isModulTidakDatang ? `<th class="py-3 px-2 text-center">Aksi</th>` : '';
+            let headerActionHtml = isModulEditable ? `<th class="py-3 px-2 text-center">Aksi</th>` : '';
 
             thead.innerHTML = `
                 <tr>
@@ -2537,6 +2539,7 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                     <th class="py-3 px-2 text-left">Tgl BOC</th>
                     <th class="py-3 px-2 text-left">Booking Untuk Tgl</th>
                     <th class="py-3 px-2 text-left">Status</th>
+                    <th class="py-3 px-2 text-center">CAI</th>
                     <th class="py-3 px-2 text-center">Reschedule 1</th>
                     <th class="py-3 px-2 text-center">Reschedule 2</th>
                     <th class="py-3 px-2 text-center">Reschedule 3</th>
@@ -2548,8 +2551,7 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
 
             tbody.innerHTML = '';
             if (!list || list.length === 0) {
-                const colSpanCount = isModulTidakDatang ? 11 : 10;
-                tbody.innerHTML = `<tr><td colspan="${colSpanCount}" class="py-6 text-center text-slate-400">Tidak ada data unit ditemukan.</td></tr>`;
+                const colSpanCount = isModulEditable ? 12 : 11;                tbody.innerHTML = `<tr><td colspan="${colSpanCount}" class="py-6 text-center text-slate-400">Tidak ada data unit ditemukan.</td></tr>`;
             } else {
                 list.forEach(item => {
                     tbody.appendChild(createBookingRow(item, modalType));
