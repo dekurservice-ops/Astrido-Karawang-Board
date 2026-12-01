@@ -1422,6 +1422,7 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
 
                 result.push({
                     id: i - 1,
+                    sheetRow: i + 1,
                     nopol,
                     orderPekerjaan,
                     sumber,
@@ -1432,6 +1433,9 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                     resched1Date: r1Dt,
                     resched2Date: r2Dt,
                     resched3Date: r3Dt,
+                    resched1Raw: toInputDateValue(r1Dt),
+                    resched2Raw: toInputDateValue(r2Dt),
+                    resched3Raw: toInputDateValue(r3Dt),
                     batal: batalVal,
                     remarks: rem
                 });
