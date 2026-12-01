@@ -1245,17 +1245,30 @@
             const cacheBuster = `&_t=${Date.now()}&_r=${Math.random()}`;
 
             Promise.all([
-                new Promise(resolve => {
-                    Papa.parse(CSV_BOOKING_URL + cacheBuster, {
-                        download: true, header: false, skipEmptyLines: true,
-                        complete: function(results) {
-                            rawBookingData = processBookingData(results.data);
-                            populateBookingMraFilterOptions();
-                            applyBookingFilters();
-                            refreshModalTableContent();
+              new Promise(resolve => {
+                    fetch(`${WEB_APP_BOOKING_URL}?_t=${Date.now()}`)
+                        .then(res => res.json())
+                        .then(json => {
+                            if (json.result === 'success' && Array.isArray(json.data)) {
+                                rawBookingData = processBookingData(json.data);
+                                populateBookingMraFilterOptions();
+                                applyBookingFilters();
+                                refreshModalTableContent();
+                            }
                             resolve();
-                        }
-                    });
+                        })
+                        .catch(() => {
+                            Papa.parse(CSV_BOOKING_URL + cacheBuster, {
+                                download: true, header: false, skipEmptyLines: true,
+                                complete: function(results) {
+                                    rawBookingData = processBookingData(results.data);
+                                    populateBookingMraFilterOptions();
+                                    applyBookingFilters();
+                                    refreshModalTableContent();
+                                    resolve();
+                                }
+                            });
+                        });
                 }),
                 new Promise(resolve => {
                     Papa.parse(CSV_SOP_URL + cacheBuster, {
