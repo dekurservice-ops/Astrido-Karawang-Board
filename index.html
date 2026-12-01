@@ -2639,6 +2639,31 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                 item.batal = isChecked ? 'YA' : '';
             }
         }
+        function handleCaiCheckbox(id, isChecked) {
+            const item = rawBookingData.find(d => d.id === id);
+            if (!item) return;
+
+            if (isChecked) {
+                item.cai = 'YA';
+                item.status = 'DATANG';
+            } else {
+                item.cai = '';
+                item.status = item.originalStatus || 'BELUM DATANG';
+            }
+
+            const badge = document.getElementById(`status_badge_${id}`);
+            if (badge) {
+                badge.textContent = item.status;
+                const stUpper = item.status.toUpperCase();
+                if (stUpper === 'DATANG' || stUpper === 'SBE' || stUpper === 'GRP' || (stUpper.includes('DATANG') && !stUpper.includes('TIDAK') && !stUpper.includes('BELUM'))) {
+                    badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold border bg-emerald-50 text-emerald-600 border-emerald-200';
+                } else if (stUpper.includes('TIDAK') || stUpper.includes('CANCEL') || stUpper.includes('BATAL')) {
+                    badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold border bg-rose-50 text-rose-600 border-rose-200';
+                } else {
+                    badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold border bg-amber-50 text-amber-600 border-amber-200';
+                }
+            }
+        }
 
         function handleRemarksInput(id, val) {
             const item = rawBookingData.find(d => d.id === id);
