@@ -2560,18 +2560,11 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
             openBookingModalCustom(`Detail KPI: ${type}`, `Menampilkan daftar rincian kendaraan (${type})`, list, type);
         }
 
-        function openBookingModalCustom(title, subtitle, list, modalType) {
+       function openBookingModalCustom(title, subtitle, list, modalType) {
             document.getElementById('bookingModalTitle').textContent = title;
             document.getElementById('bookingModalSubtitle').textContent = subtitle;
             const thead = document.getElementById('bookingModalTableHeader');
             const tbody = document.getElementById('bookingModalTableBody');
-            
-           const upperModalType = (modalType || '').toUpperCase();
-            const isModulTidakDatang = upperModalType === 'TIDAK DATANG' || upperModalType.includes('TIDAK DATANG');
-            const isModulBelumDatang = upperModalType === 'BELUM DATANG' || upperModalType.includes('BELUM DATANG');
-            const isModulEditable = isModulTidakDatang || isModulBelumDatang;
-
-            let headerActionHtml = isModulEditable ? `<th class="py-3 px-2 text-center">Aksi</th>` : '';
 
             thead.innerHTML = `
                 <tr>
@@ -2587,14 +2580,13 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                     <th class="py-3 px-2 text-center">Reschedule 3</th>
                     <th class="py-3 px-2 text-center">Batal</th>
                     <th class="py-3 px-2 text-left">Remarks</th>
-                    ${headerActionHtml}
                 </tr>
             `;
 
             tbody.innerHTML = '';
             if (!list || list.length === 0) {
-                const colSpanCount = isModulEditable ? 13 : 12;
-                tbody.innerHTML = `<tr><td colspan="${colSpanCount}" class="py-6 text-center text-slate-400">Tidak ada data unit ditemukan.</td></tr>`;            } else {
+                tbody.innerHTML = `<tr><td colspan="12" class="py-6 text-center text-slate-400">Tidak ada data unit ditemukan.</td></tr>`;
+            } else {
                 list.forEach(item => {
                     tbody.appendChild(createBookingRow(item, modalType));
                 });
@@ -2603,7 +2595,6 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
             document.getElementById('bookingModal').classList.remove('hidden');
             lucide.createIcons();
         }
-
         function createBookingRow(item, modalType) {
             const stUpper = item.status.toUpperCase();
             const isTidakDatang = stUpper.includes('TIDAK') || stUpper.includes('CANCEL') || stUpper.includes('BATAL');
