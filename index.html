@@ -2601,37 +2601,16 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
 
             const tr = document.createElement('tr');
             tr.className = "hover:bg-slate-50 transition-colors";
-            
-            const upperModalType = (modalType || '').toUpperCase();
-            const isModulTidakDatang = upperModalType === 'TIDAK DATANG' || upperModalType.includes('TIDAK DATANG');
-            const isModulBelumDatang = upperModalType === 'BELUM DATANG' || upperModalType.includes('BELUM DATANG');
-            const isModulEditable = isModulTidakDatang || isModulBelumDatang;
-
-            let r1Html, r2Html, r3Html, batalHtml, caiHtml, remarksHtml, actionHtml = '';
 
             const isBatalChecked = String(item.batal || '').trim() !== '' && String(item.batal || '').trim() !== '-';
             const isCaiChecked = String(item.cai || '').trim() !== '' && String(item.cai || '').trim() !== '-';
 
-            if (isModulTidakDatang) {
-                r1Html = `<input type="date" id="rd1_${item.id}" value="${toInputDateValue(item.resched1Date)}" onchange="handleReschedDate(${item.id}, 1, this.value)" class="bg-slate-50 border border-slate-200 rounded px-1.5 py-1 text-[11px] w-32 font-medium focus:outline-none focus:ring-1 focus:ring-red-500">`;
-                r2Html = `<input type="date" id="rd2_${item.id}" value="${toInputDateValue(item.resched2Date)}" onchange="handleReschedDate(${item.id}, 2, this.value)" class="bg-slate-50 border border-slate-200 rounded px-1.5 py-1 text-[11px] w-32 font-medium focus:outline-none focus:ring-1 focus:ring-red-500">`;
-                r3Html = `<input type="date" id="rd3_${item.id}" value="${toInputDateValue(item.resched3Date)}" onchange="handleReschedDate(${item.id}, 3, this.value)" class="bg-slate-50 border border-slate-200 rounded px-1.5 py-1 text-[11px] w-32 font-medium focus:outline-none focus:ring-1 focus:ring-red-500">`;                
-                batalHtml = `<div class="flex items-center justify-center"><input type="checkbox" id="batal_${item.id}" ${isBatalChecked ? 'checked' : ''} onchange="handleBatalCheckbox(${item.id}, this.checked)" class="rounded text-red-600 focus:ring-red-500 w-4 h-4 cursor-pointer"></div>`;
-            } else {
-                r1Html = item.resched1Date ? `<span class="px-2 py-1 bg-slate-100 border border-slate-200 rounded text-[11px] font-semibold text-slate-700 block text-center">${item.resched1Date}</span>` : `<span class="text-slate-300 text-[10px] italic">-</span>`;
-                r2Html = item.resched2Date ? `<span class="px-2 py-1 bg-slate-100 border border-slate-200 rounded text-[11px] font-semibold text-slate-700 block text-center">${item.resched2Date}</span>` : `<span class="text-slate-300 text-[10px] italic">-</span>`;
-                r3Html = item.resched3Date ? `<span class="px-2 py-1 bg-slate-100 border border-slate-200 rounded text-[11px] font-semibold text-slate-700 block text-center">${item.resched3Date}</span>` : `<span class="text-slate-300 text-[10px] italic">-</span>`;
-                batalHtml = `<div class="flex items-center justify-center"><input type="checkbox" disabled ${isBatalChecked ? 'checked' : ''} class="rounded text-slate-400 w-4 h-4 opacity-70"></div>`;
-            }
-
-            if (isModulEditable) {
-                caiHtml = `<div class="flex items-center justify-center"><input type="checkbox" id="cai_${item.id}" ${isCaiChecked ? 'checked' : ''} onchange="handleCaiCheckbox(${item.id}, this.checked)" class="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"></div>`;
-                remarksHtml = `<input type="text" value="${item.remarks || ''}" oninput="handleRemarksInput(${item.id}, this.value)" placeholder="Ketik remarks..." class="bg-slate-50 border border-slate-200 rounded px-2 py-1 text-[11px] w-full focus:outline-none focus:ring-1 focus:ring-red-500 font-medium">`;
-                actionHtml = `<td class="py-2.5 px-2 text-center"><button onclick="saveSingleRowChanges(${item.id}, this)" class="px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition-colors inline-flex items-center gap-1 text-[10px] shadow-sm"><i data-lucide="save" class="w-3 h-3"></i> Simpan</button></td>`;
-            } else {
-                caiHtml = `<div class="flex items-center justify-center"><input type="checkbox" disabled ${isCaiChecked ? 'checked' : ''} class="rounded text-emerald-500 w-4 h-4 opacity-70"></div>`;
-                remarksHtml = `<input type="text" value="${item.remarks || ''}" oninput="handleRemarksInput(${item.id}, this.value)" placeholder="Ketik remarks..." class="bg-slate-50 border border-slate-200 rounded px-2 py-1 text-[11px] w-full focus:outline-none focus:ring-1 focus:ring-red-500 font-medium">`;
-            }
+            const r1Html = item.resched1Date ? `<span class="px-2 py-1 bg-slate-100 border border-slate-200 rounded text-[11px] font-semibold text-slate-700 block text-center whitespace-nowrap">${item.resched1Date}</span>` : `<span class="text-slate-300 text-[10px] italic">-</span>`;
+            const r2Html = item.resched2Date ? `<span class="px-2 py-1 bg-slate-100 border border-slate-200 rounded text-[11px] font-semibold text-slate-700 block text-center whitespace-nowrap">${item.resched2Date}</span>` : `<span class="text-slate-300 text-[10px] italic">-</span>`;
+            const r3Html = item.resched3Date ? `<span class="px-2 py-1 bg-slate-100 border border-slate-200 rounded text-[11px] font-semibold text-slate-700 block text-center whitespace-nowrap">${item.resched3Date}</span>` : `<span class="text-slate-300 text-[10px] italic">-</span>`;
+            const batalHtml = `<div class="flex items-center justify-center"><input type="checkbox" disabled ${isBatalChecked ? 'checked' : ''} class="rounded text-slate-400 w-4 h-4 opacity-70 cursor-not-allowed"></div>`;
+            const caiHtml = `<div class="flex items-center justify-center"><input type="checkbox" disabled ${isCaiChecked ? 'checked' : ''} class="rounded text-emerald-500 w-4 h-4 opacity-70 cursor-not-allowed"></div>`;
+            const remarksHtml = item.remarks ? `<span class="text-slate-600 text-[11px] font-medium block min-w-[140px]">${item.remarks}</span>` : `<span class="text-slate-300 text-[10px] italic">-</span>`;
 
             let badgeColor = 'bg-amber-50 text-amber-600 border-amber-200';
             if (stUpper === 'DATANG' || stUpper === 'SBE' || stUpper === 'GRP' || (stUpper.includes('DATANG') && !stUpper.includes('TIDAK') && !stUpper.includes('BELUM'))) {
@@ -2653,10 +2632,9 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                 <td class="py-2.5 px-2 text-center">${r3Html}</td>
                 <td class="py-2.5 px-2 text-center">${batalHtml}</td>
                 <td class="py-2.5 px-2">${remarksHtml}</td>
-                ${actionHtml}
-            `;            return tr;
+            `;
+            return tr;
         }
-
        function handleReschedDate(id, level, dateVal) {
             const item = rawBookingData.find(d => d.id === id);
             if (!item) return;
