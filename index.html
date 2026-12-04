@@ -1438,6 +1438,10 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                 const isCaiChecked = caiRaw === 'YA' || caiRaw === 'TRUE' || caiRaw === '1' || caiRaw === 'CAI';
                 const finalStatus = isCaiChecked ? 'DATANG' : status;
 
+                // Ambil Kolom Q (index 16): Kelompok Pekerjaan
+                const rawKelompok = String(r[16] || '').trim();
+                const kelompokPekerjaan = (rawKelompok && rawKelompok !== '-' && rawKelompok.toUpperCase() !== '#N/A') ? rawKelompok : '';
+
                 result.push({
                     id: i - 1,
                     sheetRow: i + 1,
@@ -1457,8 +1461,10 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                     resched3Raw: toInputDateValue(r3Dt),
                     batal: batalVal,
                     cai: isCaiChecked ? 'YA' : '',
-                    remarks: rem
-                });            }
+                    remarks: rem,
+                    kelompokPekerjaan
+                });
+            }
             return result;
         }
 
@@ -1475,6 +1481,86 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
             if (mraList.includes(currentSelected)) filterMra.value = currentSelected;
         }
 
+        function populateBookingKelompokFilterOptions() {
+            const filterKelompok = document.getElementById('filterKelompokPekerjaan');
+            if (!filterKelompok) return;
+            const currentSelected = filterKelompok.value;
+            const kelompokMap = new Map();
+
+            rawBookingData.forEach(item => {
+                const val = (item.kelompokPekerjaan || '').trim();
+                if (!val || val === '-' || val.toUpperCase() === '#N/A') return;
+                const key = val.toUpperCase();
+                if (!kelompokMap.has(key)) {
+                    kelompokMap.set(key, val);
+                } else {
+                    const existing = kelompokMap.get(key);
+                    if (existing === existing.toUpperCase() && val !== val.toUpperCase()) {
+                        kelompokMap.set(key, val);
+                    }
+                }
+            });
+
+            const sortedKeys = Array.from(kelompokMap.keys()).sort((a, b) => a.localeCompare(b));
+            filterKelompok.innerHTML = '<option value="ALL">Semua Kelompok</option>';
+            sortedKeys.forEach(key => {
+                const opt = document.createElement('option');
+                opt.value = key;
+                opt.textContent = kelompokMap.get(key);
+                filterKelompok.appendChild(opt);
+            });
+            if (sortedKeys.includes(currentSelected)) filterKelompok.value = currentSelected;
+        }
+
+        function onBookingDateModeChange() {
+            const isBookingTgl = document.getElementById('filterByBookingTgl')?.checked || false;
+            const titleEl = document.getElementById('bookingFilterModeTitle');
+            const rangeLabelEl = document.getElementById('bookingDateRangeLabel');
+            if (titleEl) {
+                titleEl.textContent = isBookingTgl
+                    ? 'Filter Analytics (Berdasarkan Booking Untuk Tgl):'
+                    : 'Filter Analytics (Berdasarkan Tgl BOC):';
+            }
+            if (rangeLabelEl) {
+                rangeLabelEl.textContent = isBookingTgl
+                    ? 'Rentang Booking Tgl:'
+                    : 'Rentang Tgl BOC:';
+            }
+            applyBookingFilters();
+        }
+
+        function matchesBookingTopFilters(item) {
+            const startDateVal = document.getElementById('startDate')?.value || '';
+            const endDateVal = document.getElementById('endDate')?.value || '';
+            const isByBookingTgl = document.getElementById('filterByBookingTgl')?.checked || false;
+            const selectedMra = document.getElementById('filterMra')?.value || 'ALL';
+            const selectedKelompok = document.getElementById('filterKelompokPekerjaan')?.value || 'ALL';
+            const searchNopol = (document.getElementById('filterNopol')?.value || '').trim().toUpperCase();
+
+            if (selectedMra !== 'ALL' && item.mra !== selectedMra) return false;
+            if (selectedKelompok !== 'ALL' && (item.kelompokPekerjaan || '').trim().toUpperCase() !== selectedKelompok) return false;
+
+            if (searchNopol) {
+                const itemNopol = (item.nopol || '').toUpperCase();
+                const normItem = itemNopol.replace(/[\s-]+/g, '');
+                const normSearch = searchNopol.replace(/[\s-]+/g, '');
+                if (!itemNopol.includes(searchNopol) && !normItem.includes(normSearch)) return false;
+            }
+
+            if (startDateVal || endDateVal) {
+                const startLimit = startDateVal ? new Date(startDateVal + 'T00:00:00') : null;
+                const endLimit = endDateVal ? new Date(endDateVal + 'T23:59:59') : null;
+                const targetDateStr = isByBookingTgl ? item.tglService : item.tglBoc;
+                const targetDate = parseUniversalDate(targetDateStr);
+                if (targetDate) {
+                    if (startLimit && targetDate < startLimit) return false;
+                    if (endLimit && targetDate > endLimit) return false;
+                } else {
+                    return false;
+                }
+            }
+            return true;
+        }
         function applyBookingFilters() {
             updateBookingKPIs();
             renderTrendChart();
