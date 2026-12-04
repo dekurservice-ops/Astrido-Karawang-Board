@@ -2650,10 +2650,11 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
             }
 
             tr.innerHTML = `
-                <td class="py-2.5 px-2 font-bold text-slate-900">${item.nopol}</td>
+                <td class="py-2.5 px-2 font-bold text-slate-900 whitespace-nowrap">${item.nopol}</td>
                 <td class="py-2.5 px-2 font-bold text-slate-700">${item.mra}</td>
-                <td class="py-2.5 px-2 font-semibold text-purple-600">${item.tglBoc || '-'}</td>
-                <td class="py-2.5 px-2 text-slate-600 font-medium">${item.tglService}</td>
+                <td class="py-2.5 px-2 text-slate-700 font-medium">${item.kelompokPekerjaan || '-'}</td>
+                <td class="py-2.5 px-2 font-semibold text-purple-600 whitespace-nowrap">${item.tglBoc || '-'}</td>
+                <td class="py-2.5 px-2 text-slate-600 font-medium whitespace-nowrap">${item.tglService}</td>
                 <td class="py-2.5 px-2"><span id="status_badge_${item.id}" class="px-2 py-0.5 rounded text-[10px] font-bold border ${badgeColor}">${item.status}</span></td>
                 <td class="py-2.5 px-2 text-center">${caiHtml}</td>
                 <td class="py-2.5 px-2 text-center">${r1Html}</td>
