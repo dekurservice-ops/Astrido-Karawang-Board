@@ -1570,30 +1570,8 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
         }
 
         function updateBookingKPIs() {
-            const startDateVal = document.getElementById('startDate').value;
-            const endDateVal = document.getElementById('endDate').value;
-            const selectedMra = document.getElementById('filterMra').value;
-
-            const startLimit = startDateVal ? new Date(startDateVal + 'T00:00:00') : null;
-            const endLimit = endDateVal ? new Date(endDateVal + 'T23:59:59') : null;
-
-            const filteredGeneral = rawBookingData.filter(item => {
-                if (selectedMra !== 'ALL' && item.mra !== selectedMra) return false;
-                
-                if (startLimit || endLimit) {
-                    const bocDate = parseUniversalDate(item.tglBoc);
-                    if (bocDate) {
-                        if (startLimit && bocDate < startLimit) return false;
-                        if (endLimit && bocDate > endLimit) return false;
-                    } else {
-                        return false;
-                    }
-                }
-                return true;
-            });
-
+            const filteredGeneral = rawBookingData.filter(matchesBookingTopFilters);
             filteredBookingData = filteredGeneral;
-
             const bookingOnCallCount = filteredGeneral.filter(item => {
                 const bocStr = String(item.tglBoc || '').trim();
                 return bocStr !== '' && bocStr !== '-' && bocStr.toLowerCase() !== 'undefined' && bocStr.toLowerCase() !== 'null';
