@@ -2577,6 +2577,7 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
                 <tr>
                     <th class="py-3 px-2 text-left">Nomor Polisi</th>
                     <th class="py-3 px-2 text-left">Nama MRA</th>
+                    <th class="py-3 px-2 text-left">Kelompok Pekerjaan</th>
                     <th class="py-3 px-2 text-left">Tgl BOC</th>
                     <th class="py-3 px-2 text-left">Booking Untuk Tgl</th>
                     <th class="py-3 px-2 text-left">Status</th>
@@ -2592,8 +2593,8 @@ joinedTcareData = joinTcareBookingAndParts(rawTcareBookingRows, rawTcarePartsRow
 
             tbody.innerHTML = '';
             if (!list || list.length === 0) {
-                const colSpanCount = isModulEditable ? 12 : 11;                tbody.innerHTML = `<tr><td colspan="${colSpanCount}" class="py-6 text-center text-slate-400">Tidak ada data unit ditemukan.</td></tr>`;
-            } else {
+                const colSpanCount = isModulEditable ? 13 : 12;
+                tbody.innerHTML = `<tr><td colspan="${colSpanCount}" class="py-6 text-center text-slate-400">Tidak ada data unit ditemukan.</td></tr>`;            } else {
                 list.forEach(item => {
                     tbody.appendChild(createBookingRow(item, modalType));
                 });
